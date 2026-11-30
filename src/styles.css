@@ -2043,6 +2043,15 @@ svg {
   box-shadow: var(--shadow-md);
 }
 
+.assignment-card--clickable {
+  cursor: pointer;
+}
+
+.assignment-card--clickable:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
 .assignment-card__head {
   display: flex;
   align-items: center;
@@ -4381,6 +4390,12 @@ svg {
   border-radius: 11px;
   padding: 12px;
   box-shadow: var(--shadow-sm);
+}
+
+.zip-viewer__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 10px 0 2px;
 }
 
 .zip-list {

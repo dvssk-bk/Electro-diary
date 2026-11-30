@@ -20,6 +20,7 @@ import { AssignmentAttachments } from '../components/AssignmentAttachments'
 import { DisciplinePicker } from '../components/DisciplinePicker'
 import { SubmitDialog } from '../components/SubmitDialog'
 import { ReviewDrawer } from '../components/ReviewDrawer'
+import { Modal } from '../components/Modal'
 import { EmptyState, ErrorBox, Spinner } from '../components/Feedback'
 import { GradeBadge } from '../components/GradeBadge'
 import { useAuth } from '../context/AuthContext'
@@ -43,6 +44,7 @@ export function StudentAssignmentsPage() {
   const [submitAssignment, setSubmitAssignment] = useState<Assignment | null>(null)
   const [editingSubmission, setEditingSubmission] = useState<Submission | null>(null)
   const [reviewId, setReviewId] = useState<string | null>(null)
+  const [detailsTarget, setDetailsTarget] = useState<Assignment | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
 
   const load = useCallback(async () => {
@@ -136,6 +138,23 @@ export function StudentAssignmentsPage() {
   const isViewingOtherGroup = Boolean(
     active && profile?.group_name && active.group_name !== profile.group_name,
   )
+
+  const detailsSubmission = detailsTarget
+    ? byAssignment.get(detailsTarget.id) ?? null
+    : null
+  const detailsGraded = detailsSubmission?.grade != null
+  const detailsHasRemarks = detailsTarget ? reviseIds.has(detailsTarget.id) : false
+  const detailsOverdue =
+    detailsTarget != null && !detailsSubmission && isOverdue(detailsTarget.due_at)
+  const detailsStatus = detailsGraded
+    ? 'graded'
+    : detailsHasRemarks
+      ? 'revise'
+      : detailsSubmission
+        ? 'sent'
+        : detailsOverdue
+          ? 'revise'
+          : 'todo'
 
   if (!profile?.group_name) {
     return (
@@ -260,7 +279,20 @@ export function StudentAssignmentsPage() {
                     ? 'overdue'
                     : 'todo'
             return (
-              <article className={`assignment-card assignment-card--${status}`} key={assignment.id}>
+              <article
+                className={`assignment-card assignment-card--${status} assignment-card--clickable`}
+                key={assignment.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`Открыть задание «${assignment.title}»`}
+                onClick={() => setDetailsTarget(assignment)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    setDetailsTarget(assignment)
+                  }
+                }}
+              >
                 <header className="assignment-card__head">
                   <span className={`status-pill status-pill--${status}`}>
                     {graded ? (
@@ -301,7 +333,11 @@ export function StudentAssignmentsPage() {
                 </header>
                 <h3>{assignment.title}</h3>
                 {assignment.description ? <p>{assignment.description}</p> : null}
-                <AssignmentAttachments attachments={assignment.attachments} />
+                {assignment.attachments?.length ? (
+                  <div onClick={(event) => event.stopPropagation()}>
+                    <AssignmentAttachments attachments={assignment.attachments} />
+                  </div>
+                ) : null}
 
                 {submission ? (
                   <>
@@ -355,7 +391,10 @@ export function StudentAssignmentsPage() {
                   </div>
                 ) : null}
 
-                <footer className="assignment-card__actions">
+                <footer
+                  className="assignment-card__actions"
+                  onClick={(event) => event.stopPropagation()}
+                >
                   {isViewingOtherGroup ? (
                     <span className="assignment-card__marks">
                       Просмотр группы — сдача недоступна
@@ -447,6 +486,201 @@ export function StudentAssignmentsPage() {
           }
         />
       )}
+
+      <Modal
+        open={Boolean(detailsTarget)}
+        onClose={() => setDetailsTarget(null)}
+        title={detailsTarget?.title ?? 'Задание'}
+        subtitle={
+          detailsTarget
+            ? `${active?.name ?? ''} · ${formatDate(detailsTarget.assigned_date)} · ${
+                detailsTarget.lesson_number
+              } пара`
+            : undefined
+        }
+        size="full"
+        className="extra-details-modal"
+      >
+        {detailsTarget ? (
+          <div className="extra-details">
+            <div className={`extra-details__banner extra-details__banner--${detailsStatus}`}>
+              <div className="extra-details__banner-icon">
+                {detailsGraded ? (
+                  <Star size={20} />
+                ) : detailsHasRemarks ? (
+                  <MessageSquareWarning size={20} />
+                ) : detailsSubmission ? (
+                  <Clock3 size={20} />
+                ) : detailsOverdue ? (
+                  <Clock3 size={20} />
+                ) : (
+                  <FileUp size={20} />
+                )}
+              </div>
+              <div className="extra-details__banner-text">
+                <strong>
+                  {detailsGraded
+                    ? 'Работа проверена'
+                    : detailsHasRemarks
+                      ? 'Нужно переделать'
+                      : detailsSubmission
+                        ? 'Работа на проверке'
+                        : detailsOverdue
+                          ? 'Срок сдачи прошёл'
+                          : 'Работа ещё не сдана'}
+                </strong>
+                <span>
+                  {detailsGraded
+                    ? `Оценка: ${gradeLabel(detailsTarget.grade_type, detailsSubmission?.grade)}.`
+                    : detailsHasRemarks
+                      ? 'Преподаватель оставил замечания — загрузите новую версию.'
+                      : detailsSubmission
+                        ? 'Преподаватель проверит работу и выставит оценку.'
+                        : detailsOverdue
+                          ? 'Работа не сдана. Отправьте файл, если преподаватель ещё принимает работы.'
+                          : 'Прикрепите файл или напишите ответ, пока не истёк срок.'}
+                </span>
+              </div>
+              {detailsGraded ? (
+                <div className="extra-details__banner-side">
+                  <GradeBadge
+                    grade={detailsSubmission?.grade}
+                    type={detailsTarget.grade_type}
+                    size={18}
+                  />
+                </div>
+              ) : null}
+            </div>
+
+            <div className="extra-details__meta">
+              <span>
+                <CalendarDays size={14} /> {formatDate(detailsTarget.assigned_date)} ·{' '}
+                {detailsTarget.lesson_number} пара
+              </span>
+              {detailsTarget.due_at ? (
+                <span className={detailsOverdue ? 'deadline-red' : ''}>
+                  <Clock3 size={14} /> до {formatDateTime(detailsTarget.due_at)}
+                </span>
+              ) : null}
+            </div>
+
+            <section className="extra-details__section">
+              <h3 className="extra-details__heading">Условие задания</h3>
+              <p className="extra-details__desc">
+                {detailsTarget.description?.trim() || 'Описание не добавлено.'}
+              </p>
+            </section>
+
+            {detailsTarget.attachments?.length ? (
+              <section className="extra-details__section">
+                <h3 className="extra-details__heading">Файлы задания</h3>
+                <AssignmentAttachments attachments={detailsTarget.attachments} />
+              </section>
+            ) : null}
+
+            <section className="extra-details__section">
+              <h3 className="extra-details__heading">Ваша работа</h3>
+              {detailsSubmission ? (
+                <div className="extra-details__work">
+                  {detailsSubmission.file_path ||
+                  detailsSubmission.file_deleted_at ||
+                  !detailsSubmission.answer_text ? (
+                    <div
+                      className={`assignment-card__file ${
+                        detailsSubmission.file_deleted_at
+                          ? 'assignment-card__file--deleted'
+                          : ''
+                      }`}
+                    >
+                      {detailsSubmission.file_deleted_at ? (
+                        <FileX size={18} />
+                      ) : (
+                        <FileUp size={18} />
+                      )}
+                      <div>
+                        <strong>
+                          {detailsSubmission.original_name || 'Файл не прикреплён'}
+                        </strong>
+                        <span>
+                          {detailsSubmission.file_deleted_at
+                            ? 'файл удалён после проверки · данные работы сохранены'
+                            : `${formatSize(detailsSubmission.size)} · сдано ${formatDateTime(
+                                detailsSubmission.submitted_at,
+                              )}`}
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
+                  {detailsSubmission.answer_text ? (
+                    <div className="assignment-card__answer">
+                      <MessageSquare size={16} />
+                      <div>
+                        <strong>Ответ текстом</strong>
+                        <span>{detailsSubmission.answer_text}</span>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="extra-details__empty">
+                  <FileUp size={18} /> Работа ещё не сдана.
+                </div>
+              )}
+            </section>
+
+            <div className="extra-details__actions">
+              {isViewingOtherGroup ? (
+                <span className="assignment-card__marks">
+                  Просмотр группы — сдача недоступна
+                </span>
+              ) : detailsSubmission ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => {
+                      setDetailsTarget(null)
+                      setReviewId(detailsSubmission.id)
+                    }}
+                  >
+                    <FolderOpen size={15} /> Открыть работу
+                  </button>
+                  {detailsSubmission.grade == null ? (
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--sm"
+                      onClick={() => {
+                        setDetailsTarget(null)
+                        setEditingSubmission(detailsSubmission)
+                        setSubmitAssignment(detailsTarget)
+                      }}
+                    >
+                      <Replace size={15} />{' '}
+                      {detailsHasRemarks
+                        ? 'Переделать'
+                        : detailsSubmission.file_path
+                          ? 'Заменить файл'
+                          : 'Изменить ответ'}
+                    </button>
+                  ) : null}
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  onClick={() => {
+                    setDetailsTarget(null)
+                    setEditingSubmission(null)
+                    setSubmitAssignment(detailsTarget)
+                  }}
+                >
+                  <FileUp size={15} /> {detailsOverdue ? 'Срочно сдать!' : 'Сдать работу'}
+                </button>
+              )}
+            </div>
+          </div>
+        ) : null}
+      </Modal>
 
       <SubmitDialog
         open={Boolean(submitAssignment)}

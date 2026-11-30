@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import JSZip from 'jszip'
-import { FileArchive, FileText, Folder, Loader2 } from 'lucide-react'
+import { FileArchive, Download, FileText, Folder, Loader2 } from 'lucide-react'
 import { formatSize } from '../../lib/format'
 
 interface ZipEntry {
@@ -83,8 +83,15 @@ export function ZipViewer({ blob, onDownload }: ZipViewerProps) {
     <div className="zip-viewer">
       <div className="viewer-banner">
         <FileArchive size={18} />
-        <span>Содержимое архива. Файлы можно посмотреть, скачав архив целиком.</span>
+        <span>Содержимое архива. Скачайте архив целиком, чтобы открыть файлы.</span>
       </div>
+      {onDownload ? (
+        <div className="zip-viewer__actions">
+          <button type="button" className="btn btn--secondary btn--sm" onClick={onDownload}>
+            <Download size={16} /> Скачать архив
+          </button>
+        </div>
+      ) : null}
       <ul className="zip-list">
         {entries.map((entry) => (
           <li key={entry.path} className={entry.dir ? 'is-dir' : ''}>

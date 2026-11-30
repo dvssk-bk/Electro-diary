@@ -40,6 +40,7 @@ import { normalizeProfile, validatePassword, validateProfile } from './profile'
 import { normalizeFullName, validateFullName } from './name'
 import { normalizeAnswerText, validateAnswerText } from './answerText'
 import { buildTestAssignments, TEST_STUDENTS } from './testData'
+import { downloadBlob } from './download'
 
 function client(): SupabaseClient {
   if (!supabase) throw new Error('Supabase не настроен')
@@ -1400,15 +1401,7 @@ export const supabaseBackend: Backend = {
       return data.signedUrl
     },
     async download(path, name) {
-      const blob = await supabaseBackend.assignmentFiles.blob(path)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = name
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 4000)
+      downloadBlob(await supabaseBackend.assignmentFiles.blob(path), name)
     },
   },
 
@@ -2294,15 +2287,7 @@ export const supabaseBackend: Backend = {
       return data.signedUrl
     },
     async download(path: string, name: string) {
-      const blob = await supabaseBackend.extraFiles.blob(path)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = name
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 4000)
+      downloadBlob(await supabaseBackend.extraFiles.blob(path), name)
     },
   },
 
@@ -2508,15 +2493,7 @@ export const supabaseBackend: Backend = {
       return data.signedUrl
     },
     async download(path: string, name: string) {
-      const blob = await supabaseBackend.files.blob(path)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = name
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 4000)
+      downloadBlob(await supabaseBackend.files.blob(path), name)
     },
   },
 }

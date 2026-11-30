@@ -53,6 +53,7 @@ import { normalizeAnswerText, validateAnswerText } from '../answerText'
 import { buildTestAssignments, TEST_STUDENTS } from '../testData'
 import { readFileAsDataUrl } from '../avatar'
 import { uploadLimitBytes } from '../supabase'
+import { downloadBlob } from '../download'
 
 const listeners = new Set<(profile: Profile | null) => void>()
 
@@ -1103,15 +1104,7 @@ export const demoBackend: Backend = {
       return URL.createObjectURL(blob)
     },
     async download(path, name) {
-      const blob = await demoBackend.assignmentFiles.blob(path)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = name
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 4000)
+      downloadBlob(await demoBackend.assignmentFiles.blob(path), name)
     },
   },
 
@@ -1847,15 +1840,7 @@ export const demoBackend: Backend = {
       return URL.createObjectURL(blob)
     },
     async download(path: string, name: string) {
-      const blob = await demoBackend.extraFiles.blob(path)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = name
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 4000)
+      downloadBlob(await demoBackend.extraFiles.blob(path), name)
     },
   },
 
@@ -1949,15 +1934,7 @@ export const demoBackend: Backend = {
       return URL.createObjectURL(blob)
     },
     async download(path: string, name: string) {
-      const blob = await demoBackend.files.blob(path)
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = name
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 4000)
+      downloadBlob(await demoBackend.files.blob(path), name)
     },
   },
 

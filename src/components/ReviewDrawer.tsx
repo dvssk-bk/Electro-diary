@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import { Modal } from './Modal'
+import { downloadBlob } from '../lib/download'
 import { Stars } from './Stars'
 import { GradeBadge } from './GradeBadge'
 import { FileViewer } from './viewers/FileViewer'
@@ -577,11 +578,14 @@ export function ReviewDrawer({
 
   const download = async () => {
     if (!submission?.file_path) return
+    const name = submission.original_name || 'работа'
     try {
-      await backend.files.download(
-        submission.file_path,
-        submission.original_name || 'работа',
-      )
+      // Viewer уже загрузил файл — скачиваем его сразу, без повторного запроса.
+      if (blob) {
+        downloadBlob(blob, name)
+        return
+      }
+      downloadBlob(await backend.files.blob(submission.file_path), name)
     } catch (err) {
       toast.error((err as Error).message)
     }

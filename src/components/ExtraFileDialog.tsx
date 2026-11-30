@@ -3,6 +3,7 @@ import { Download, FileText, Loader2 } from 'lucide-react'
 import { Modal } from './Modal'
 import { FileViewer } from './viewers/FileViewer'
 import { backend } from '../lib/api'
+import { downloadBlob } from '../lib/download'
 import { formatSize } from '../lib/format'
 
 interface ExtraFileDialogProps {
@@ -17,6 +18,7 @@ export function ExtraFileDialog({ open, onClose, path, name, size }: ExtraFileDi
   const [blob, setBlob] = useState<Blob | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [downloadError, setDownloadError] = useState('')
 
   useEffect(() => {
     if (!open || !path) {
@@ -45,9 +47,22 @@ export function ExtraFileDialog({ open, onClose, path, name, size }: ExtraFileDi
     }
   }, [open, path])
 
-  const download = () => {
+  useEffect(() => {
+    setDownloadError('')
+  }, [open, path])
+
+  const download = async () => {
     if (!path || !name) return
-    void backend.extraFiles.download(path, name)
+    setDownloadError('')
+    try {
+      if (blob) {
+        downloadBlob(blob, name)
+        return
+      }
+      downloadBlob(await backend.extraFiles.blob(path), name)
+    } catch (err) {
+      setDownloadError((err as Error).message)
+    }
   }
 
   return (
@@ -58,8 +73,20 @@ export function ExtraFileDialog({ open, onClose, path, name, size }: ExtraFileDi
       subtitle={size != null ? formatSize(size) : undefined}
       size="full"
       className="extra-file-modal"
+      footer={
+        path && name ? (
+          <button type="button" className="btn btn--primary btn--sm" onClick={() => void download()}>
+            <Download size={16} /> Скачать файл
+          </button>
+        ) : undefined
+      }
     >
       <div className="extra-file-viewer">
+        {downloadError ? (
+          <div className="error-box" style={{ marginBottom: 10 }}>
+            {downloadError}
+          </div>
+        ) : null}
         {loading ? (
           <div className="viewer-fallback">
             <Loader2 className="spin" size={28} />
