@@ -5,6 +5,7 @@ import {
   CalendarDays,
   ChevronDown,
   Clock3,
+  FileUp,
   Pencil,
   Plus,
   Trash2,
@@ -17,6 +18,8 @@ import { gradeLabel, gradeRatio, isOverdue } from '../lib/grades'
 import { splitName, primaryName } from '../lib/name'
 import { Avatar } from './Avatar'
 import { GradeBadge } from './GradeBadge'
+import { Modal } from './Modal'
+import { AssignmentAttachments } from './AssignmentAttachments'
 
 type SortMode = 'name-asc' | 'name-desc' | 'performance'
 
@@ -59,6 +62,7 @@ export function JournalTable({
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(
     currentStudentId ?? null,
   )
+  const [detailsAssignment, setDetailsAssignment] = useState<Assignment | null>(null)
 
   useEffect(() => {
     if (currentStudentId) setExpandedStudentId(currentStudentId)
@@ -118,6 +122,11 @@ export function JournalTable({
 
   const totalCells = students.length * data.assignments.length
   const totalSubmitted = data.entries.length
+
+  const detailsEntries = detailsAssignment
+    ? data.entries.filter((entry) => entry.assignment_id === detailsAssignment.id)
+    : []
+  const detailsReviewedEntry = detailsEntries.find((entry) => entry.grade != null) ?? null
 
   const handleCell = (
     student: Profile,
@@ -247,6 +256,16 @@ export function JournalTable({
                     </span>
                     {assignment.description ? (
                       <span className="assignment-head__desc">{assignment.description}</span>
+                    ) : null}
+                    {assignment.description ? (
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm assignment-head__more"
+                        onClick={() => setDetailsAssignment(assignment)}
+                        data-testid={`assignment-more-${assignment.id}`}
+                      >
+                        Подробнее
+                      </button>
                     ) : null}
                     <span className="assignment-head__meta">
                       <span title={formatDate(assignment.assigned_date)}>
@@ -623,6 +642,66 @@ export function JournalTable({
           <span className="muted">Ваша строка подсвечена · журнал можно прокручивать</span>
         )}
       </footer>
+
+      <Modal
+        open={Boolean(detailsAssignment)}
+        onClose={() => setDetailsAssignment(null)}
+        title={detailsAssignment?.title ?? 'Задание'}
+        subtitle={
+          detailsAssignment
+            ? `${disciplineName} · группа ${groupName || '—'} · ${teacherName || '—'}`
+            : undefined
+        }
+        size="full"
+        className="extra-details-modal"
+      >
+        {detailsAssignment ? (
+          <div className="extra-details">
+            <div className="extra-details__meta">
+              <span>
+                <CalendarDays size={14} /> {formatDate(detailsAssignment.assigned_date)} ·{' '}
+                {detailsAssignment.lesson_number} пара
+              </span>
+              {detailsAssignment.due_at ? (
+                <span className={isOverdue(detailsAssignment.due_at) ? 'deadline-red' : ''}>
+                  <Clock3 size={14} /> до {formatDateTime(detailsAssignment.due_at)}
+                </span>
+              ) : null}
+              <span>{data.entries.filter((entry) => entry.assignment_id === detailsAssignment.id).length} работ сдано</span>
+            </div>
+
+            <section className="extra-details__section">
+              <h3 className="extra-details__heading">Условие задания</h3>
+              <p className="extra-details__desc">
+                {detailsAssignment.description?.trim() || 'Описание не добавлено.'}
+              </p>
+            </section>
+
+            {detailsAssignment.attachments?.length ? (
+              <section className="extra-details__section">
+                <h3 className="extra-details__heading">Файлы задания</h3>
+                <AssignmentAttachments attachments={detailsAssignment.attachments} />
+              </section>
+            ) : null}
+
+            <section className="extra-details__section">
+              <h3 className="extra-details__heading">Статус</h3>
+              <div className="extra-details__empty">
+                <FileUp size={18} />
+                {detailsReviewedEntry ? (
+                  <span>
+                    Работа проверена: {gradeLabel(detailsAssignment.grade_type, detailsReviewedEntry.grade)}.
+                  </span>
+                ) : detailsEntries.length ? (
+                  <span>Работа сдана и ожидает проверки.</span>
+                ) : (
+                  <span>Работа ещё не сдана. Студенты получат задание через этот журнал.</span>
+                )}
+              </div>
+            </section>
+          </div>
+        ) : null}
+      </Modal>
     </section>
   )
 }

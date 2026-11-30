@@ -5954,6 +5954,11 @@ svg {
   letter-spacing: 0;
 }
 
+.assignment-head__more {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
 .assignment-head__meta {
   display: flex;
   align-items: center;
