@@ -8795,6 +8795,144 @@ body.has-season-garland .admin-login {
   letter-spacing: 0.01em;
 }
 
+/* Эксклюзивные сезонные оформления страницы. */
+.season-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid rgba(120, 170, 220, 0.4);
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(190, 225, 255, 0.5), transparent 48%),
+    linear-gradient(135deg, rgba(226, 242, 255, 0.7), rgba(248, 252, 255, 0.85));
+}
+
+.season-section__head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.season-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--navy-900), var(--navy-700));
+  color: #fff2c4;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.season-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.season-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: #fffdf8;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.season-choice:not(:disabled):hover {
+  transform: translateY(-1px);
+  border-color: var(--navy-600);
+  box-shadow: 0 8px 20px rgba(20, 37, 61, 0.12);
+}
+
+.season-choice.is-active {
+  border-color: var(--navy-700);
+  box-shadow: 0 0 0 2px rgba(44, 83, 121, 0.28);
+}
+
+.season-choice.is-locked {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.season-choice__preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 64px;
+  height: 58px;
+  border-radius: 10px;
+  background-color: #eef2f6;
+  background-image: var(--profile-bg, none);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  color: var(--profile-text, var(--navy-950));
+}
+
+.season-choice__icon {
+  opacity: 0.92;
+  filter: drop-shadow(0 1px 3px rgba(255, 255, 255, 0.75));
+}
+
+.season-choice__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.season-choice__label {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--navy-950);
+}
+
+.season-choice__note {
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.season-choice__flag {
+  margin-left: auto;
+  align-self: flex-start;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(44, 83, 121, 0.1);
+  color: var(--navy-700);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.season-choice.is-active .season-choice__flag {
+  background: var(--navy-700);
+  color: #ffffff;
+}
+
+.season-choice.is-locked .season-choice__flag {
+  background: rgba(116, 131, 150, 0.14);
+  color: var(--muted);
+}
+
 .emoji-editor {
   display: flex;
   flex-wrap: wrap;

@@ -85,9 +85,38 @@ export const PROFILE_GRADIENTS = [
   },
 ] as const
 
-export type CardPattern = (typeof PROFILE_GRADIENTS)[number]['value']
+/**
+ * Эксклюзивные сезонные фоны страницы. Они не попадают в обычные палитры
+ * карточки/обложки — только в блок «Сезонные оформления» и только когда
+ * соответствующее оформление доступно по календарю (см. src/lib/season.ts).
+ */
+export const SEASONAL_GRADIENTS = [
+  {
+    value: 'winter',
+    label: 'Зимнее',
+    window: '1 декабря — 28–29 февраля',
+    season: 'winter',
+    css: 'radial-gradient(circle at 14% 12%, rgba(255, 255, 255, 0.95), transparent 34%), radial-gradient(circle at 86% 4%, rgba(197, 228, 252, 0.9), transparent 40%), radial-gradient(circle at 50% 100%, rgba(226, 243, 255, 0.95), transparent 55%), radial-gradient(circle at 20px 20px, rgba(255, 255, 255, 0.9) 1.5px, transparent 2.2px) 0 0 / 78px 78px, linear-gradient(160deg, #e8f5ff 0%, #d3eaff 46%, #f3fbff 100%)',
+  },
+  {
+    value: 'newyear',
+    label: 'Новогоднее',
+    window: '25 декабря — 1 января 00:00',
+    season: 'newyear',
+    css: 'radial-gradient(circle at 50% -10%, rgba(255, 208, 120, 0.55), transparent 42%), radial-gradient(circle at 82% 18%, rgba(120, 180, 255, 0.32), transparent 34%), radial-gradient(circle at 16% 26%, rgba(120, 231, 186, 0.22), transparent 32%), radial-gradient(circle at 12px 12px, rgba(255, 246, 214, 0.9) 1.2px, transparent 1.9px) 0 0 / 64px 64px, linear-gradient(160deg, #0f1a38 0%, #182a52 50%, #2a1d4a 100%)',
+  },
+] as const
 
-export const CARD_PATTERNS = PROFILE_GRADIENTS.map((item) => item.value)
+export type SeasonalTheme = (typeof SEASONAL_GRADIENTS)[number]['value']
+
+export type CardPattern =
+  | (typeof PROFILE_GRADIENTS)[number]['value']
+  | SeasonalTheme
+
+export const CARD_PATTERNS = [
+  ...PROFILE_GRADIENTS.map((item) => item.value),
+  ...SEASONAL_GRADIENTS.map((item) => item.value),
+]
 
 export const PROFILE_LIMITS = {
   email: 150,
@@ -160,7 +189,18 @@ export function validateAccent(accent: string | null | undefined): string | null
 function findGradient(value: string | null | undefined) {
   const trimmed = value?.trim().toLowerCase() ?? ''
   if (!trimmed) return undefined
-  return PROFILE_GRADIENTS.find((item) => item.value === trimmed)
+  return (
+    PROFILE_GRADIENTS.find((item) => item.value === trimmed) ??
+    SEASONAL_GRADIENTS.find((item) => item.value === trimmed)
+  )
+}
+
+/** Является ли сохранённый фон эксклюзивным сезонным оформлением. */
+export function seasonalThemeOf(value: string | null | undefined): SeasonalTheme | null {
+  const trimmed = value?.trim().toLowerCase() ?? ''
+  if (!trimmed) return null
+  const found = SEASONAL_GRADIENTS.find((item) => item.value === trimmed)
+  return found ? found.value : null
 }
 
 /**

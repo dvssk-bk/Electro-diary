@@ -2,8 +2,8 @@
  * Сезонные украшения сайта.
  *
  * Снег: с 1 декабря по последний день февраля (28 или 29 — зависит от года).
- * Новогодняя гирлянда: весь декабрь и первые дни января (по 8 января
- * включительно), чтобы праздничное настроение было не только в новогоднюю ночь.
+ * Новогоднее оформление: с 25 декабря 00:00 по 1 января 00:00 — ровно
+ * праздничная неделя и новогодняя ночь.
  *
  * Даты проверяются в конце года, поэтому «сезон» пересекает границу лета
  * по календарю, а не по году: 31 декабря — гирлянда, 1 января — гирлянда,
@@ -22,18 +22,43 @@ export function isSnowSeason(date: Date = new Date()): boolean {
   return false
 }
 
-/** Новогодняя гирлянда: с 1 декабря по 8 января включительно. */
+/** Новогоднее оформление: с 25 декабря по 1 января 00:00 (31 декабря включительно). */
 export function isNewYearSeason(date: Date = new Date()): boolean {
-  const month = date.getMonth()
-  const day = date.getDate()
-  if (month === 11) return true
-  if (month === 0) return day <= 8
-  return false
+  return date.getMonth() === 11 && date.getDate() >= 25
+}
+
+/**
+ * Эксклюзивное зимнее оформление в настройках профиля.
+ * Доступно с 1 декабря по последний день февраля включительно.
+ */
+export function isWinterThemeAvailable(date: Date = new Date()): boolean {
+  return isSnowSeason(date)
+}
+
+/**
+ * Эксклюзивное новогоднее оформление в настройках профиля.
+ * Доступно с 25 декабря 00:00 до 1 января 00:00 (сам Новый год уже нет).
+ */
+export function isNewYearThemeAvailable(date: Date = new Date()): boolean {
+  return isNewYearSeason(date)
 }
 
 export interface SeasonFlags {
   snow: boolean
   garland: boolean
+}
+
+export interface SeasonalThemeFlags {
+  winter: boolean
+  newyear: boolean
+}
+
+/** Доступность сезонных оформлений профиля на текущий момент. */
+export function resolveSeasonalThemes(date: Date = new Date()): SeasonalThemeFlags {
+  return {
+    winter: isWinterThemeAvailable(date),
+    newyear: isNewYearThemeAvailable(date),
+  }
 }
 
 /**

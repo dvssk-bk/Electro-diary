@@ -1,5 +1,5 @@
 import { Fragment, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { ImagePlus, Loader2, Save, Trash2 } from 'lucide-react'
+import { ImagePlus, Loader2, Save, Snowflake, Sparkles, Trash2 } from 'lucide-react'
 import { Avatar } from './Avatar'
 import { ErrorBox } from './Feedback'
 import { useAuth } from '../context/AuthContext'
@@ -9,6 +9,7 @@ import { prepareCover } from '../lib/avatar'
 import { MONTHS_NOM, daysInMonth, formatBirthday } from '../lib/birthday'
 import {
   PROFILE_GRADIENTS,
+  SEASONAL_GRADIENTS,
   accentStyle,
   coverStyle,
   normalizeAccent,
@@ -18,6 +19,7 @@ import {
   normalizePageBackground,
   normalizePattern,
   patternStyle,
+  seasonalThemeOf,
   validateAccent,
   validateBirthday,
   validateCover,
@@ -26,6 +28,7 @@ import {
   validatePageBackground,
   validatePattern,
 } from '../lib/profile'
+import { resolveSeasonalThemes } from '../lib/season'
 import type { Profile } from '../lib/types'
 
 /** Готовые цвета рамки: клик — и цвет выбран, как из палитры. */
@@ -220,6 +223,7 @@ export function ProfileExtrasForm({
 
   const draftFrame = gradient ? `${color1},${color2}` : color1
   const draftAccent = accentGradient ? `${accentColor1},${accentColor2}` : accentColor1
+  const seasonalThemes = resolveSeasonalThemes()
   const showMain = visibleSection === undefined || visibleSection === 'main'
   const showAppearance = visibleSection === undefined || visibleSection === 'appearance'
 
@@ -360,6 +364,12 @@ export function ProfileExtrasForm({
     const message = validatePageBackground(value)
     if (message) {
       setPageError(message)
+      return
+    }
+    const seasonal = seasonalThemeOf(value)
+    const alreadySaved = seasonalThemeOf(profile.page_background) === seasonal
+    if (seasonal && !alreadySaved && !resolveSeasonalThemes()[seasonal]) {
+      setPageError('Это сезонное оформление сейчас недоступно')
       return
     }
     setPageSaving(true)
@@ -798,6 +808,71 @@ export function ProfileExtrasForm({
             Градиент на фоне всего дневника — виден на журнале, заданиях и в профиле. Карточки
             и текст остаются читаемыми: заголовки подстраивают контраст под фон.
           </p>
+        </div>
+
+        <div className="season-section">
+          <div className="season-section__head">
+            <span className="season-badge">
+              <Snowflake size={13} /> Эксклюзив
+            </span>
+            <p className="muted">
+              Сезонные оформления открываются на ограниченное время. Выбранный фон останется
+              у вас и после окончания сезона, пока вы не смените его вручную.
+            </p>
+          </div>
+          <div className="season-grid" role="group" aria-label="Сезонные оформления">
+            {SEASONAL_GRADIENTS.map((preset) => {
+              const available = seasonalThemes[preset.season]
+              const selected = pageBackground === preset.value
+              return (
+                <button
+                  key={preset.value}
+                  type="button"
+                  className={`season-choice${selected ? ' is-active' : ''}${
+                    available ? '' : ' is-locked'
+                  }`}
+                  aria-pressed={selected}
+                  disabled={!available}
+                  onClick={() => {
+                    setPageBackground(preset.value)
+                    setPageError('')
+                  }}
+                  data-testid={`season-${preset.value}`}
+                >
+                  <span
+                    className="season-choice__preview"
+                    aria-hidden="true"
+                    style={patternStyle(preset.value)}
+                  >
+                    {preset.season === 'winter' ? (
+                      <Snowflake size={26} className="season-choice__icon" />
+                    ) : (
+                      <Sparkles size={26} className="season-choice__icon" />
+                    )}
+                  </span>
+                  <span className="season-choice__body">
+                    <span className="season-choice__label">{preset.label}</span>
+                    <span className="season-choice__note">
+                      {available
+                        ? `Доступно: ${preset.window}`
+                        : selected
+                          ? `Сохранено · ${preset.window}`
+                          : `Откроется: ${preset.window}`}
+                    </span>
+                  </span>
+                  <span className="season-choice__flag">
+                    {selected
+                      ? available
+                        ? 'Выбрано'
+                        : 'Сохранено'
+                      : available
+                        ? 'Эксклюзив'
+                        : 'Закрыто'}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         <div className="pattern-grid" role="group" aria-label="Фон всей страницы">
