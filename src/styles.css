@@ -9155,8 +9155,15 @@ body.has-season-garland .admin-login {
   background: linear-gradient(135deg, #2f4653, #1d2f3a);
 }
 
-.app-shell--newyear .topbar {
-  background: linear-gradient(135deg, #163a20, #0c2113);
+/* Шапка новогодней страницы должна оставаться хвойно-зелёной даже когда
+   включён глобальный новогодний декор (body.has-season-newyear). */
+body .app-shell--newyear .topbar {
+  background:
+    linear-gradient(180deg, rgba(255, 226, 150, 0.14), transparent 48%),
+    linear-gradient(135deg, #16421f, #0d2a14 55%, #081d0d);
+  box-shadow:
+    0 6px 26px rgba(8, 24, 12, 0.32),
+    0 2px 0 rgba(255, 214, 120, 0.55);
 }
 
 .app-shell--seasonal .app-footer {
