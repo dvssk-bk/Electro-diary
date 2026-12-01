@@ -377,6 +377,24 @@ svg {
   color: var(--navy-900);
 }
 
+.notifications__clear {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.notifications__clear:hover {
+  background: #fdecec;
+  color: #c03a3a;
+}
+
 .notifications__body {
   display: flex;
   flex-direction: column;

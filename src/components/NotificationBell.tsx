@@ -12,6 +12,7 @@ import {
   MessageSquare,
   RefreshCw,
   Star,
+  Trash2,
 } from 'lucide-react'
 import { useNotifications } from '../context/NotificationsContext'
 import {
@@ -31,8 +32,17 @@ const KIND_ICONS: Record<NotificationKind, typeof Bell> = {
 
 /** Колокольчик в шапке: центр уведомлений студента и преподавателя. */
 export function NotificationBell() {
-  const { items, unreadCount, unreadIds, loading, error, refresh, markRead, markAllRead } =
-    useNotifications()
+  const {
+    items,
+    unreadCount,
+    unreadIds,
+    loading,
+    error,
+    refresh,
+    markRead,
+    markAllRead,
+    clearAll,
+  } = useNotifications()
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const navigate = useNavigate()
@@ -100,6 +110,18 @@ export function NotificationBell() {
                   onClick={markAllRead}
                 >
                   <CheckCheck size={14} /> Прочитать все
+                </button>
+              ) : null}
+              {items.length > 0 ? (
+                <button
+                  type="button"
+                  className="notifications__clear"
+                  onClick={clearAll}
+                  aria-label="Очистить уведомления"
+                  title="Очистить уведомления"
+                  data-testid="notifications-clear"
+                >
+                  <Trash2 size={14} />
                 </button>
               ) : null}
               <button

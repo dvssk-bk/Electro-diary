@@ -21,19 +21,20 @@ interface NotificationsContextValue {
   refresh: () => Promise<void>
   markRead: (id: string) => void
   markAllRead: () => void
+  clearAll: () => void
 }
 
 const NotificationsContext = createContext<NotificationsContextValue | null>(null)
 
 const POLL_INTERVAL = 60_000
 
-function storageKey(profileId: string): string {
-  return `diary_notifications_seen_${profileId}`
+function storageKey(profileId: string, kind: 'seen' | 'dismissed'): string {
+  return `diary_notifications_${kind}_${profileId}`
 }
 
-function loadSeen(profileId: string): Set<string> {
+function loadSet(profileId: string, kind: 'seen' | 'dismissed'): Set<string> {
   try {
-    const raw = localStorage.getItem(storageKey(profileId))
+    const raw = localStorage.getItem(storageKey(profileId, kind))
     if (!raw) return new Set()
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return new Set()
@@ -43,9 +44,9 @@ function loadSeen(profileId: string): Set<string> {
   }
 }
 
-function persistSeen(profileId: string, seen: Set<string>): void {
+function persistSet(profileId: string, kind: 'seen' | 'dismissed', value: Set<string>): void {
   try {
-    localStorage.setItem(storageKey(profileId), JSON.stringify([...seen]))
+    localStorage.setItem(storageKey(profileId, kind), JSON.stringify([...value]))
   } catch {
     // localStorage может быть недоступен в приватном режиме.
   }
@@ -56,6 +57,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { disciplines } = useDisciplines()
   const [items, setItems] = useState<AppNotification[]>([])
   const [seen, setSeen] = useState<Set<string>>(new Set())
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const profileId = profile?.id ?? null
@@ -69,11 +71,13 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       loadId.current += 1
       setItems([])
       setSeen(new Set())
+      setDismissed(new Set())
       setLoading(false)
       setError('')
       return
     }
-    setSeen(loadSeen(profileId))
+    setSeen(loadSet(profileId, 'seen'))
+    setDismissed(loadSet(profileId, 'dismissed'))
   }, [profileId])
 
   const refresh = useCallback(async () => {
@@ -117,31 +121,47 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         if (current.has(id)) return current
         const next = new Set(current)
         next.add(id)
-        persistSeen(profileId, next)
+        persistSet(profileId, 'seen', next)
         return next
       })
     },
     [profileId],
   )
 
+  const visibleItems = useMemo(
+    () => items.filter((item) => !dismissed.has(item.id)),
+    [items, dismissed],
+  )
+
   const markAllRead = useCallback(() => {
     if (!profileId) return
     setSeen((current) => {
       const next = new Set(current)
-      for (const item of items) next.add(item.id)
-      persistSeen(profileId, next)
+      for (const item of visibleItems) next.add(item.id)
+      persistSet(profileId, 'seen', next)
       return next
     })
-  }, [profileId, items])
+  }, [profileId, visibleItems])
+
+  const clearAll = useCallback(() => {
+    if (!profileId) return
+    setDismissed((current) => {
+      const next = new Set(current)
+      for (const item of visibleItems) next.add(item.id)
+      persistSet(profileId, 'dismissed', next)
+      return next
+    })
+  }, [profileId, visibleItems])
 
   const unreadIds = useMemo(
-    () => new Set(items.filter((item) => !seen.has(item.id)).map((item) => item.id)),
-    [items, seen],
+    () =>
+      new Set(visibleItems.filter((item) => !seen.has(item.id)).map((item) => item.id)),
+    [visibleItems, seen],
   )
 
   const value = useMemo(
     () => ({
-      items,
+      items: visibleItems,
       unreadCount: unreadIds.size,
       unreadIds,
       loading,
@@ -149,8 +169,18 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       refresh,
       markRead,
       markAllRead,
+      clearAll,
     }),
-    [items, unreadIds, loading, error, refresh, markRead, markAllRead],
+    [
+      visibleItems,
+      unreadIds,
+      loading,
+      error,
+      refresh,
+      markRead,
+      markAllRead,
+      clearAll,
+    ],
   )
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>
