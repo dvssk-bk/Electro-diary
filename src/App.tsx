@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { DisciplineProvider } from './context/DisciplineContext'
+import { NotificationsProvider } from './context/NotificationsContext'
 import { ToastProvider } from './context/ToastContext'
 import { StudentAuthPage } from './pages/StudentAuthPage'
 import { AdminLoginPage } from './pages/AdminLoginPage'
@@ -60,9 +61,10 @@ export default function App() {
     <AuthProvider>
       <ToastProvider>
         <DisciplineProvider>
-          <SeasonalDecor />
-          <BirthdayDecor />
-          <Routes>
+          <NotificationsProvider>
+            <SeasonalDecor />
+            <BirthdayDecor />
+            <Routes>
           <Route path="/" element={<StudentAuthPage />} />
           <Route
             path="/journal"
@@ -156,6 +158,7 @@ export default function App() {
           <Route path="/reactions" element={<StickerPlaygroundPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </NotificationsProvider>
         </DisciplineProvider>
       </ToastProvider>
     </AuthProvider>

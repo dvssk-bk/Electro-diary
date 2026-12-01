@@ -19,6 +19,7 @@ import { formatSize } from '../lib/format'
 import { pageBackgroundStyle, seasonalThemeOf } from '../lib/profile'
 import { automaticSeasonalTheme } from '../lib/season'
 import { Avatar } from './Avatar'
+import { NotificationBell } from './NotificationBell'
 import { SeasonalScene } from './SeasonalScene'
 
 interface AppShellProps {
@@ -110,6 +111,7 @@ export function AppShell({ role, children }: AppShellProps) {
                 <Repeat2 size={14} />
               </button>
             ) : null}
+            <NotificationBell />
             {profile ? (
               profile.role === 'admin' ? (
                 <Link
