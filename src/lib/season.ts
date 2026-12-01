@@ -10,6 +10,8 @@
  * 2 февраля — только снег.
  */
 
+import type { SeasonalTheme } from './profile'
+
 /** Снег идёт с 1 декабря по конец февраля включительно. */
 export function isSnowSeason(date: Date = new Date()): boolean {
   const month = date.getMonth() // 0 — январь, 11 — декабрь
@@ -59,6 +61,18 @@ export function resolveSeasonalThemes(date: Date = new Date()): SeasonalThemeFla
     winter: isWinterThemeAvailable(date),
     newyear: isNewYearThemeAvailable(date),
   }
+}
+
+/**
+ * Сезонное оформление страницы, которое включается само по календарю.
+ * Новогодняя неделя приоритетнее зимней: с 25 декабря по 1 января
+ * показываем новогоднюю сцену, в остальные зимние дни — зимнюю.
+ * Летом автоматического оформления нет.
+ */
+export function automaticSeasonalTheme(date: Date = new Date()): SeasonalTheme | null {
+  if (isNewYearThemeAvailable(date)) return 'newyear'
+  if (isWinterThemeAvailable(date)) return 'winter'
+  return null
 }
 
 /**

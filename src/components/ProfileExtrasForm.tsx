@@ -29,7 +29,7 @@ import {
   validatePageBackground,
   validatePattern,
 } from '../lib/profile'
-import { resolveSeasonalThemes } from '../lib/season'
+import { automaticSeasonalTheme, resolveSeasonalThemes } from '../lib/season'
 import type { Profile } from '../lib/types'
 
 /** Готовые цвета рамки: клик — и цвет выбран, как из палитры. */
@@ -225,6 +225,8 @@ export function ProfileExtrasForm({
   const draftFrame = gradient ? `${color1},${color2}` : color1
   const draftAccent = accentGradient ? `${accentColor1},${accentColor2}` : accentColor1
   const seasonalThemes = resolveSeasonalThemes()
+  // Если свой фон не выбран, сезонная сцена включается автоматически.
+  const autoTheme = pageBackground ? null : automaticSeasonalTheme()
   const showMain = visibleSection === undefined || visibleSection === 'main'
   const showAppearance = visibleSection === undefined || visibleSection === 'appearance'
 
@@ -817,13 +819,15 @@ export function ProfileExtrasForm({
               <Snowflake size={13} /> Эксклюзив
             </span>
             <p className="muted">
-              Сезонные оформления открываются на ограниченное время. Выбранный фон останется
-              у вас и после окончания сезона, пока вы не смените его вручную.
+              В сезон оформление включается автоматически, если у вас не выбран свой фон.
+              Выбранный сезонный фон останется и после окончания сезона, пока вы не смените
+              его вручную.
             </p>
           </div>
           <div className="season-grid" role="group" aria-label="Сезонные оформления">
             {SEASONAL_GRADIENTS.map((preset) => {
               const available = seasonalThemes[preset.season]
+              const autoSelected = !pageBackground && autoTheme === preset.value
               const selected = pageBackground === preset.value
               return (
                 <button
@@ -858,9 +862,11 @@ export function ProfileExtrasForm({
                       ? available
                         ? 'Выбрано'
                         : 'Сохранено'
-                      : available
-                        ? 'Эксклюзив'
-                        : 'Закрыто'}
+                      : autoSelected
+                        ? 'Авто'
+                        : available
+                          ? 'Эксклюзив'
+                          : 'Закрыто'}
                   </span>
                 </button>
               )
@@ -883,10 +889,12 @@ export function ProfileExtrasForm({
                 style={
                   preset.value
                     ? patternStyle(preset.value)
-                    : { backgroundImage: 'none', color: '#14253d' }
+                    : autoTheme
+                      ? patternStyle(autoTheme)
+                      : { backgroundImage: 'none', color: '#14253d' }
                 }
               />
-              <span>{preset.label}</span>
+              <span>{preset.value === '' && autoTheme ? 'Авто по сезону' : preset.label}</span>
             </button>
           ))}
         </div>

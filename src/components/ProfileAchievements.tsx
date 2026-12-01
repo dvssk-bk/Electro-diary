@@ -16,6 +16,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import { backend } from '../lib/api'
+import { automaticSeasonalTheme } from '../lib/season'
 import type { Profile } from '../lib/types'
 
 interface ProfileAchievementsProps {
@@ -143,7 +144,10 @@ export function ProfileAchievements({ profile }: ProfileAchievementsProps) {
         profile.page_background,
     )
     const hasSeasonalStyle =
-      profile.page_background === 'winter' || profile.page_background === 'newyear'
+      profile.page_background === 'winter' ||
+      profile.page_background === 'newyear' ||
+      // Автоматическая сезонная тема тоже считается сезонным стилем.
+      (!profile.page_background && automaticSeasonalTheme() !== null)
 
     const common: Achievement[] = [
       makeAchievement(

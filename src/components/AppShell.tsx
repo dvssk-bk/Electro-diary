@@ -17,6 +17,7 @@ import { useDisciplines } from '../context/DisciplineContext'
 import { backend, isDemoMode } from '../lib/api'
 import { formatSize } from '../lib/format'
 import { pageBackgroundStyle, seasonalThemeOf } from '../lib/profile'
+import { automaticSeasonalTheme } from '../lib/season'
 import { Avatar } from './Avatar'
 import { SeasonalScene } from './SeasonalScene'
 
@@ -47,7 +48,13 @@ export function AppShell({ role, children }: AppShellProps) {
   const [resetting, setResetting] = useState(false)
   const links = role === 'admin' ? ADMIN_LINKS : STUDENT_LINKS
   const home = role === 'admin' ? '/admin/journal' : '/journal'
-  const seasonalTheme = seasonalThemeOf(profile?.page_background)
+  const savedBackground = profile?.page_background ?? ''
+  // Сезонная сцена включается сама, если пользователь не выбрал свой фон.
+  // Сохранённое оформление (в том числе сезонное) всегда важнее календаря.
+  const seasonalTheme =
+    seasonalThemeOf(savedBackground) ??
+    (profile && !savedBackground ? automaticSeasonalTheme() : null)
+  const backgroundForStyle = seasonalTheme ?? savedBackground
 
   const handleLogout = async () => {
     await logout()
@@ -69,7 +76,7 @@ export function AppShell({ role, children }: AppShellProps) {
   return (
     <div
       className={`app-shell${seasonalTheme ? ` app-shell--seasonal app-shell--${seasonalTheme}` : ''}`}
-      style={pageBackgroundStyle(profile?.page_background)}
+      style={pageBackgroundStyle(backgroundForStyle)}
     >
       {seasonalTheme ? <SeasonalScene theme={seasonalTheme} className="seasonal-scene--page" /> : null}
       <header className="topbar">
