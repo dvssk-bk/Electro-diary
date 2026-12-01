@@ -1,6 +1,6 @@
-import { KeyRound, Palette, UserRound } from 'lucide-react'
+import { KeyRound, Palette, Trophy, UserRound } from 'lucide-react'
 
-export type ProfileSection = 'main' | 'appearance' | 'other'
+export type ProfileSection = 'main' | 'appearance' | 'achievements' | 'other'
 
 const SECTIONS: Array<{
   value: ProfileSection
@@ -9,6 +9,7 @@ const SECTIONS: Array<{
 }> = [
   { value: 'main', label: 'Основная информация', Icon: UserRound },
   { value: 'appearance', label: 'Оформление', Icon: Palette },
+  { value: 'achievements', label: 'Достижения', Icon: Trophy },
   { value: 'other', label: 'Прочее', Icon: KeyRound },
 ]
 

@@ -15,6 +15,7 @@ import {
 import { AppShell } from '../components/AppShell'
 import { Avatar } from '../components/Avatar'
 import { ErrorBox, Spinner } from '../components/Feedback'
+import { ProfileAchievements } from '../components/ProfileAchievements'
 import { ProfileExtrasForm } from '../components/ProfileExtrasForm'
 import { ProfileSectionTabs, type ProfileSection } from '../components/ProfileSectionTabs'
 import { useAuth } from '../context/AuthContext'
@@ -382,6 +383,12 @@ export function TeacherProfilePage({ self = false }: { self?: boolean }) {
                         : 'none'
                   }
                 />
+
+                {activeSection === 'achievements' && teacher ? (
+                  <div className="profile-section">
+                    <ProfileAchievements profile={teacher} />
+                  </div>
+                ) : null}
 
                 <div className="profile-section" hidden={activeSection !== 'other'}>
                 <form className="profile-form profile-form--password" onSubmit={changePassword}>

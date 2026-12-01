@@ -6461,6 +6461,237 @@ svg {
   border-top: 0;
 }
 
+/* ============ Достижения профиля ============ */
+
+.achievements {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.achievements__summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 212, 130, 0.24), transparent 48%),
+    linear-gradient(135deg, var(--navy-950), var(--navy-700));
+  color: #ffffff;
+  box-shadow: 0 14px 34px rgba(20, 37, 61, 0.22);
+}
+
+.achievements__medal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  color: #6b4a00;
+  background: linear-gradient(150deg, #fff3bf, #ffd452 58%, #f0a51c);
+  box-shadow:
+    0 0 0 4px rgba(255, 224, 140, 0.22),
+    0 8px 18px rgba(0, 0, 0, 0.24);
+}
+
+.achievements__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.achievements__head .eyebrow {
+  color: rgba(255, 236, 190, 0.86);
+}
+
+.achievements__head h2 {
+  color: #ffffff;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.achievements__head p {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 12px;
+}
+
+.achievements__bar {
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.achievements__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7fd8ff, #ffd452);
+  box-shadow: 0 0 12px rgba(255, 212, 82, 0.6);
+  transition: width 0.4s ease;
+}
+
+.achievements__score {
+  flex: none;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  color: #ffe6a3;
+}
+
+.achievements__score small {
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.achievements__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.achievement {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e2e7ed;
+  border-radius: 14px;
+  background: #fbfcfe;
+  transition:
+    transform 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.achievement.is-unlocked {
+  border-color: #bcd6ec;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(140, 200, 245, 0.18), transparent 52%),
+    #ffffff;
+  box-shadow: 0 6px 18px rgba(35, 80, 125, 0.08);
+}
+
+.achievement.is-unlocked:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(35, 80, 125, 0.14);
+}
+
+.achievement__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #eef2f6;
+  color: #90a0b2;
+}
+
+.achievement.is-unlocked .achievement__icon {
+  color: #ffffff;
+  background: linear-gradient(140deg, var(--navy-600), var(--navy-800));
+  box-shadow: 0 6px 14px rgba(34, 64, 95, 0.28);
+}
+
+.achievement__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.achievement__body h3 {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--navy-950);
+}
+
+.achievement:not(.is-unlocked) .achievement__body h3 {
+  color: #5d6b7a;
+}
+
+.achievement__body p {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.achievement__progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.achievement__track {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: #e6ebf1;
+  overflow: hidden;
+}
+
+.achievement__track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #58a6ff, #2c5379);
+}
+
+.achievement__progress small {
+  flex: none;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #7b8a9b;
+}
+
+.achievement__state {
+  align-self: flex-start;
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #eef2f6;
+  color: #8b99a8;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.achievement.is-unlocked .achievement__state {
+  background: #e3f4ec;
+  color: #217a58;
+}
+
+.achievements__loading {
+  font-size: 12px;
+}
+
+@media (max-width: 560px) {
+  .achievements__summary {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .achievements__score {
+    margin-left: auto;
+  }
+
+  .achievements__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .profile-form {
   display: flex;
   flex-direction: column;
