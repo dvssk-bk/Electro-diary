@@ -23,15 +23,41 @@ interface Sparkle {
   duration: number
 }
 
+interface Star {
+  left: number
+  top: number
+  size: number
+  delay: number
+  duration: number
+  color: string
+}
+
+interface Confetto {
+  left: number
+  size: number
+  delay: number
+  duration: number
+  drift: number
+  sway: number
+  color: string
+  rotate: number
+  ribbon: boolean
+}
+
 /** Лампы гирлянды: цвет и положение вдоль провисающего провода. */
 const BULB_COLORS = ['#ff5f6d', '#ffd452', '#4fd18a', '#58a6ff', '#c77dff', '#ffa94d']
+const STAR_COLORS = ['#fff6d6', '#ffe082', '#b9e7ff', '#d7c4ff', '#ffffff']
+const CONFETTI_COLORS = ['#ffd452', '#ff7b7b', '#7ee0b0', '#7cc4ff', '#c79bff', '#ffb066', '#ffffff']
 const SEGMENTS = 16
 /** Саги, на которых висят вместо лампы новогодние шары. */
 const ORNAMENT_SEGMENTS = [3, 8, 12]
 const SNOWFLAKE_SEGMENTS = [1, 6, 10, 14]
+const GIFT_SEGMENTS = [5, 13]
 /** Сколько снежинок каждого уровня рисуем на большом экране. */
 const FLAKE_COUNTS: Record<FlakeTier, number> = { far: 64, mid: 42, near: 20 }
 const SPARKLE_COUNT = 22
+const STAR_COUNT = 48
+const CONFETTI_COUNT = 34
 
 /** Провод: одинаковых провисов по ширине экрана. */
 function buildWirePath(): string {
@@ -104,6 +130,31 @@ function makeSparkles(count: number): Sparkle[] {
   }))
 }
 
+function makeStars(count: number): Star[] {
+  return Array.from({ length: count }, () => ({
+    left: Math.random() * 100,
+    top: Math.random() * 72,
+    size: 1.4 + Math.random() * 2.6,
+    delay: -Math.random() * 9,
+    duration: 2.2 + Math.random() * 4.2,
+    color: STAR_COLORS[Math.floor(Math.random() * STAR_COLORS.length)],
+  }))
+}
+
+function makeConfetti(count: number): Confetto[] {
+  return Array.from({ length: count }, () => ({
+    left: Math.random() * 100,
+    size: 3.5 + Math.random() * 4.5,
+    delay: -Math.random() * 20,
+    duration: 10 + Math.random() * 11,
+    drift: (Math.random() * 2 - 1) * 170,
+    sway: (Math.random() * 2 - 1) * 90,
+    color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+    rotate: Math.random() * 360,
+    ribbon: Math.random() < 0.34,
+  }))
+}
+
 /** Снежинка с шестью лучами — используется на гирлянде. */
 function SnowflakeGlyph() {
   return (
@@ -134,12 +185,15 @@ function SnowflakeGlyph() {
 
 /**
  * Сезонный слой поверх всего интерфейса: снег с 1 декабря по конец февраля
- * и новогодняя гирлянда с 26 декабря по 1 января. Решение о показе — в
+ * и новогоднее оформление с 1 декабря по 8 января. Решение о показе — в
  * src/lib/season.ts; принудительно посмотреть можно через ?season=snow|newyear|both|off.
  *
  * Снег многослойный: дальние мелкие, средние и близкие крупные «боке»-снежинки
  * с разной скоростью и блюром дают глубину. Плюс морозная подсветка краёв,
  * мерцающие искры и фоновая зимняя тонировка через body.has-season-snow.
+ *
+ * Новогодний слой добавляет северное сияние, звёздное небо, золотое конфетти,
+ * гирлянду с шарами, снежинками и подарками и праздничную подсветку шапки.
  */
 export function SeasonalDecor() {
   const { snow, garland } = useMemo(() => resolveSeason(), [])
@@ -154,10 +208,7 @@ export function SeasonalDecor() {
   }, [])
 
   const counts = useMemo<Record<FlakeTier, number>>(
-    () =>
-      compact
-        ? { far: 26, mid: 20, near: 10 }
-        : FLAKE_COUNTS,
+    () => (compact ? { far: 26, mid: 20, near: 10 } : FLAKE_COUNTS),
     [compact],
   )
   const flakes = useMemo(() => (snow ? makeFlakes(counts) : []), [snow, counts])
@@ -165,14 +216,26 @@ export function SeasonalDecor() {
     () => (snow ? makeSparkles(compact ? 12 : SPARKLE_COUNT) : []),
     [snow, compact],
   )
+  const stars = useMemo(
+    () => (garland ? makeStars(compact ? 24 : STAR_COUNT) : []),
+    [garland, compact],
+  )
+  const confetti = useMemo(
+    () => (garland ? makeConfetti(compact ? 16 : CONFETTI_COUNT) : []),
+    [garland, compact],
+  )
   const wirePath = useMemo(() => buildWirePath(), [])
 
   useEffect(() => {
     if (snow) document.body.classList.add('has-season-snow')
-    if (garland) document.body.classList.add('has-season-garland')
+    if (garland) {
+      document.body.classList.add('has-season-garland')
+      document.body.classList.add('has-season-newyear')
+    }
     return () => {
       document.body.classList.remove('has-season-snow')
       document.body.classList.remove('has-season-garland')
+      document.body.classList.remove('has-season-newyear')
     }
   }, [snow, garland])
 
@@ -225,6 +288,57 @@ export function SeasonalDecor() {
       ) : null}
 
       {garland ? (
+        <div className="seasonal-newyear" aria-hidden="true">
+          <div className="seasonal-aurora">
+            <i className="seasonal-aurora__band seasonal-aurora__band--1" />
+            <i className="seasonal-aurora__band seasonal-aurora__band--2" />
+            <i className="seasonal-aurora__band seasonal-aurora__band--3" />
+          </div>
+          <div className="seasonal-stars">
+            {stars.map((star, index) => (
+              <span
+                key={index}
+                className="seasonal-night-star"
+                style={
+                  {
+                    left: `${star.left}%`,
+                    top: `${star.top}%`,
+                    width: star.size,
+                    height: star.size,
+                    color: star.color,
+                    animationDelay: `${star.delay}s`,
+                    animationDuration: `${star.duration}s`,
+                  } as React.CSSProperties
+                }
+              />
+            ))}
+          </div>
+          <div className="seasonal-confetti">
+            {confetti.map((piece, index) => (
+              <span
+                key={index}
+                className={`seasonal-confetto ${piece.ribbon ? 'seasonal-confetto--ribbon' : ''}`}
+                style={
+                  {
+                    left: `${piece.left}%`,
+                    width: piece.ribbon ? piece.size * 0.5 : piece.size,
+                    height: piece.ribbon ? piece.size * 2.1 : piece.size,
+                    background: piece.color,
+                    color: piece.color,
+                    animationDelay: `${piece.delay}s`,
+                    animationDuration: `${piece.duration}s`,
+                    '--confetti-drift': `${piece.drift}px`,
+                    '--confetti-sway': `${piece.sway}px`,
+                    '--confetti-rotate': `${piece.rotate}deg`,
+                  } as React.CSSProperties
+                }
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {garland ? (
         <div className="seasonal-garland" aria-hidden="true">
           <div className="seasonal-garland__glow" />
           <svg className="seasonal-garland__wire" viewBox="0 0 1200 42" preserveAspectRatio="none">
@@ -264,6 +378,24 @@ export function SeasonalDecor() {
                   style={{ left: `${center}%`, animationDelay: `${index * 0.3}s` }}
                 >
                   <SnowflakeGlyph />
+                </span>
+              )
+            }
+            if (GIFT_SEGMENTS.includes(index)) {
+              return (
+                <span
+                  key={index}
+                  className="seasonal-gift"
+                  style={
+                    {
+                      left: `${center}%`,
+                      animationDelay: `${index * 0.35}s`,
+                      '--gift-color': index === 5 ? '#e63946' : '#2f7fbf',
+                    } as React.CSSProperties
+                  }
+                >
+                  <i className="seasonal-gift__string" />
+                  <i className="seasonal-gift__box" />
                 </span>
               )
             }
