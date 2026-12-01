@@ -9151,8 +9151,81 @@ body.has-season-garland .admin-login {
   isolation: isolate;
 }
 
-.app-shell--winter .topbar {
-  background: linear-gradient(135deg, #2f4653, #1d2f3a);
+/* Снежная шапка зимней страницы: светлая морозная синева, которая
+   отделяется от серо-белого туманного леса холодным контуром и тенью. */
+body .app-shell--winter .topbar {
+  color: #10293f;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.65);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(135deg, #dcecf7, #b8d3e6 55%, #93b8d2);
+  box-shadow:
+    0 6px 24px rgba(31, 63, 88, 0.28),
+    0 2px 0 rgba(255, 255, 255, 0.8);
+}
+
+body .app-shell--winter .brand {
+  color: #10293f;
+}
+
+body .app-shell--winter .brand__text span {
+  color: rgba(16, 41, 63, 0.64);
+}
+
+body .app-shell--winter .user-chip {
+  border-color: rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.5);
+}
+
+body .app-shell--winter .user-chip__text span {
+  color: rgba(16, 41, 63, 0.62);
+}
+
+body .app-shell--winter .discipline-chip {
+  border-color: rgba(16, 41, 63, 0.16);
+  background: rgba(255, 255, 255, 0.42);
+}
+
+body .app-shell--winter .discipline-chip:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+body .app-shell--winter .discipline-chip__text span {
+  color: rgba(16, 41, 63, 0.62);
+}
+
+body .app-shell--winter .icon-btn--ghost {
+  border-color: rgba(16, 41, 63, 0.18);
+  background: rgba(255, 255, 255, 0.45);
+  color: #16324a;
+}
+
+body .app-shell--winter .icon-btn--ghost:hover {
+  background: #ffffff;
+  color: #0b1f30;
+}
+
+body .app-shell--winter .main-nav {
+  border-top-color: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+body .app-shell--winter .main-nav__link {
+  color: rgba(16, 41, 63, 0.68);
+}
+
+body .app-shell--winter .main-nav__link:hover {
+  color: #0b1f30;
+}
+
+body .app-shell--winter .main-nav__link.is-active {
+  color: #0b1f30;
+  border-bottom-color: #3d7fae;
+}
+
+body .app-shell--winter .main-nav__link.is-active::after {
+  background: #3d7fae;
+  box-shadow: 0 0 12px rgba(61, 127, 174, 0.5);
 }
 
 /* Шапка новогодней страницы должна оставаться хвойно-зелёной даже когда
