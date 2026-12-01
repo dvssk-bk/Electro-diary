@@ -96,14 +96,14 @@ export const SEASONAL_GRADIENTS = [
     label: 'Зимнее',
     window: '1 декабря — 28–29 февраля',
     season: 'winter',
-    css: 'radial-gradient(circle at 14% 12%, rgba(255, 255, 255, 0.95), transparent 34%), radial-gradient(circle at 86% 4%, rgba(197, 228, 252, 0.9), transparent 40%), radial-gradient(circle at 50% 100%, rgba(226, 243, 255, 0.95), transparent 55%), radial-gradient(circle at 20px 20px, rgba(255, 255, 255, 0.9) 1.5px, transparent 2.2px) 0 0 / 78px 78px, linear-gradient(160deg, #e8f5ff 0%, #d3eaff 46%, #f3fbff 100%)',
+    css: 'radial-gradient(circle at 50% 8%, rgba(255, 255, 255, 0.9), transparent 46%), linear-gradient(170deg, #f3f6f8 0%, #e4eaee 52%, #d5dde3 100%)',
   },
   {
     value: 'newyear',
     label: 'Новогоднее',
     window: '25 декабря — 1 января 00:00',
     season: 'newyear',
-    css: 'radial-gradient(circle at 50% -10%, rgba(255, 208, 120, 0.55), transparent 42%), radial-gradient(circle at 82% 18%, rgba(120, 180, 255, 0.32), transparent 34%), radial-gradient(circle at 16% 26%, rgba(120, 231, 186, 0.22), transparent 32%), radial-gradient(circle at 12px 12px, rgba(255, 246, 214, 0.9) 1.2px, transparent 1.9px) 0 0 / 64px 64px, linear-gradient(160deg, #0f1a38 0%, #182a52 50%, #2a1d4a 100%)',
+    css: 'radial-gradient(circle at 50% 34%, rgba(214, 58, 58, 0.85), transparent 62%), linear-gradient(170deg, #8f1414 0%, #6d0d0d 55%, #4a0707 100%)',
   },
 ] as const
 

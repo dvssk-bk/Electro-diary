@@ -9121,6 +9121,116 @@ body.has-season-garland .admin-login {
   filter: drop-shadow(0 1px 3px rgba(255, 255, 255, 0.75));
 }
 
+/* ============ Сезонные сцены ============ */
+
+/* Рисованные SVG-сцены: зимний туманный лес и новогодняя красная
+   композиция с хвоей, шарами и гирляндой. */
+.seasonal-scene {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.seasonal-scene svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Фон всего дневника: фиксированная сцена за контентом. */
+.seasonal-scene--page {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+
+.app-shell--seasonal {
+  position: relative;
+  isolation: isolate;
+}
+
+.app-shell--winter .topbar {
+  background: linear-gradient(135deg, #2f4653, #1d2f3a);
+}
+
+.app-shell--newyear .topbar {
+  background: linear-gradient(135deg, #163a20, #0c2113);
+}
+
+.app-shell--seasonal .app-footer {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.app-shell--newyear .app-footer {
+  border-top-color: rgba(255, 255, 255, 0.16);
+  background: rgba(38, 6, 6, 0.55);
+}
+
+.app-shell--newyear .app-footer__inner {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.app-shell--newyear .app-footer .demo-note {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Мини-сцена в карточке сезонного оформления. */
+.season-choice__preview {
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.season-choice__preview .seasonal-scene {
+  position: absolute;
+  inset: 0;
+}
+
+.seasonal-scene__sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: seasonal-twinkle 3.2s ease-in-out infinite;
+}
+
+.seasonal-scene__bulb {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: seasonal-flicker 2.6s ease-in-out infinite;
+}
+
+@keyframes seasonal-twinkle {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: scale(0.72);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.16);
+  }
+}
+
+@keyframes seasonal-flicker {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  45% {
+    opacity: 1;
+  }
+  62% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-scene__sparkle,
+  .seasonal-scene__bulb {
+    animation: none;
+  }
+}
+
 .season-choice__body {
   display: flex;
   flex-direction: column;

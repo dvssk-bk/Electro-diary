@@ -16,8 +16,9 @@ import { useAuth } from '../context/AuthContext'
 import { useDisciplines } from '../context/DisciplineContext'
 import { backend, isDemoMode } from '../lib/api'
 import { formatSize } from '../lib/format'
-import { pageBackgroundStyle } from '../lib/profile'
+import { pageBackgroundStyle, seasonalThemeOf } from '../lib/profile'
 import { Avatar } from './Avatar'
+import { SeasonalScene } from './SeasonalScene'
 
 interface AppShellProps {
   role: 'student' | 'admin'
@@ -46,6 +47,7 @@ export function AppShell({ role, children }: AppShellProps) {
   const [resetting, setResetting] = useState(false)
   const links = role === 'admin' ? ADMIN_LINKS : STUDENT_LINKS
   const home = role === 'admin' ? '/admin/journal' : '/journal'
+  const seasonalTheme = seasonalThemeOf(profile?.page_background)
 
   const handleLogout = async () => {
     await logout()
@@ -65,7 +67,11 @@ export function AppShell({ role, children }: AppShellProps) {
   }
 
   return (
-    <div className="app-shell" style={pageBackgroundStyle(profile?.page_background)}>
+    <div
+      className={`app-shell${seasonalTheme ? ` app-shell--seasonal app-shell--${seasonalTheme}` : ''}`}
+      style={pageBackgroundStyle(profile?.page_background)}
+    >
+      {seasonalTheme ? <SeasonalScene theme={seasonalTheme} className="seasonal-scene--page" /> : null}
       <header className="topbar">
         <div className="topbar__inner">
           <button type="button" className="brand" onClick={() => navigate(home)}>

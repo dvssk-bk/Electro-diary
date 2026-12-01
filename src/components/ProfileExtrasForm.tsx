@@ -1,7 +1,8 @@
 import { Fragment, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { ImagePlus, Loader2, Save, Snowflake, Sparkles, Trash2 } from 'lucide-react'
+import { ImagePlus, Loader2, Save, Snowflake, Trash2 } from 'lucide-react'
 import { Avatar } from './Avatar'
 import { ErrorBox } from './Feedback'
+import { SeasonalScene } from './SeasonalScene'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { backend } from '../lib/api'
@@ -839,16 +840,8 @@ export function ProfileExtrasForm({
                   }}
                   data-testid={`season-${preset.value}`}
                 >
-                  <span
-                    className="season-choice__preview"
-                    aria-hidden="true"
-                    style={patternStyle(preset.value)}
-                  >
-                    {preset.season === 'winter' ? (
-                      <Snowflake size={26} className="season-choice__icon" />
-                    ) : (
-                      <Sparkles size={26} className="season-choice__icon" />
-                    )}
+                  <span className="season-choice__preview" aria-hidden="true">
+                    <SeasonalScene theme={preset.season} />
                   </span>
                   <span className="season-choice__body">
                     <span className="season-choice__label">{preset.label}</span>
