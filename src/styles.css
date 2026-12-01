@@ -7895,7 +7895,11 @@ svg {
 
 /* ============ Seasonal decor: snow & New Year garland ============ */
 /* Слой из src/components/SeasonalDecor.tsx: снег с 1 декабря по конец февраля,
-   гирлянда с 26 декабря по 1 января. Логика дат — src/lib/season.ts. */
+   гирлянда с 26 декабря по 1 января. Логика дат — src/lib/season.ts.
+
+   Оформление намеренно заметное: три слоя снега с разной глубиной и блюром,
+   мерцающие искры, морозная подсветка краёв экрана, зимняя тонировка фона
+   и яркая гирлянда с шарами, снежинками и пульсирующим свечением. */
 
 .seasonal-snow {
   position: fixed;
@@ -7905,24 +7909,144 @@ svg {
   overflow: hidden;
 }
 
+/* Морозная подсветка по краям экрана — «иней» на стекле. */
+.seasonal-snow__frost {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(255, 255, 255, 0.6), transparent 34%),
+    radial-gradient(ellipse at 100% 0%, rgba(214, 238, 255, 0.55), transparent 32%),
+    radial-gradient(ellipse at 50% 100%, rgba(255, 255, 255, 0.5), transparent 42%),
+    radial-gradient(ellipse at 0% 100%, rgba(206, 232, 252, 0.4), transparent 30%);
+  animation: seasonal-frost-breathe 9s ease-in-out infinite;
+}
+
+@keyframes seasonal-frost-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+/* Лёгкая ледяная дымка у нижней кромки. */
+.seasonal-snow__glitter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22vh;
+  background: linear-gradient(to top, rgba(219, 238, 255, 0.42), rgba(219, 238, 255, 0));
+}
+
+.seasonal-sparkles {
+  position: absolute;
+  inset: 0;
+}
+
+.seasonal-sparkle {
+  position: absolute;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow:
+    0 0 6px 1px rgba(255, 255, 255, 0.95),
+    0 0 12px 3px rgba(150, 205, 255, 0.55);
+  animation-name: seasonal-sparkle-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes seasonal-sparkle-twinkle {
+  0%,
+  100% {
+    transform: scale(0.4);
+    opacity: 0.15;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 1;
+  }
+}
+
 .seasonal-flake {
   position: absolute;
-  top: -14px;
+  top: -18px;
   border-radius: 50%;
-  background: radial-gradient(circle at 32% 30%, #ffffff, #d7e6f4 70%, #bdd4e9);
+  background: radial-gradient(circle at 32% 30%, #ffffff, #e4f1fd 62%, #bfd9f0);
   animation-name: seasonal-fall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
   will-change: transform;
 }
 
+/* Ближние крупные снежинки светятся — эффект объёма и «боке». */
+.seasonal-flake--near {
+  background: radial-gradient(circle at 34% 30%, #ffffff 0%, #f0f9ff 45%, #cbe4f8 100%);
+  box-shadow:
+    0 0 10px 2px rgba(255, 255, 255, 0.75),
+    0 0 18px 5px rgba(170, 214, 250, 0.4);
+}
+
+.seasonal-flake--mid {
+  box-shadow: 0 0 5px rgba(255, 255, 255, 0.65);
+}
+
 @keyframes seasonal-fall {
   0% {
-    transform: translate3d(0, -2vh, 0) rotate(0deg);
+    transform: translate3d(0, -12vh, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--flake-sway, 30px), 48vh, 0) rotate(180deg);
   }
   100% {
-    transform: translate3d(var(--flake-drift, 40px), 106vh, 0) rotate(360deg);
+    transform: translate3d(var(--flake-drift, 40px), 108vh, 0) rotate(360deg);
   }
+}
+
+/* Зимняя тонировка самого приложения — холодные голубые разводы поверх
+   базового фона, не перекрывая его полностью. */
+body.has-season-snow .app-shell {
+  background:
+    radial-gradient(circle at 10% -8%, rgba(160, 205, 245, 0.42), transparent 46%),
+    radial-gradient(circle at 92% 4%, rgba(196, 226, 250, 0.5), transparent 38%),
+    linear-gradient(180deg, rgba(214, 235, 252, 0.6), rgba(240, 248, 255, 0.28) 34%, transparent 62%),
+    var(--app-bg, var(--bg));
+}
+
+/* Страницы входа: зимняя тонировка правой панели и морозный оттенок героя. */
+body.has-season-snow .auth-page {
+  background:
+    radial-gradient(circle at 6% 0%, rgba(170, 215, 250, 0.55), transparent 40%),
+    linear-gradient(180deg, #e7f2fc, #f8fbff 45%, #edf6fe);
+}
+
+body.has-season-snow .auth-hero {
+  background:
+    radial-gradient(circle at 18% 0%, rgba(150, 205, 245, 0.4), transparent 36%),
+    radial-gradient(circle at 90% 92%, rgba(88, 150, 200, 0.42), transparent 42%),
+    linear-gradient(150deg, #0f2237 0%, #173856 52%, #1f4a6f 100%);
+}
+
+/* Иней на нижней кромке шапки. */
+body.has-season-snow .topbar {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent 42%),
+    linear-gradient(135deg, #132741, #1f3d5c 55%, #2b5478);
+  box-shadow:
+    0 6px 24px rgba(20, 37, 61, 0.22),
+    0 2px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Лёгкий морозный блик на карточках и панелях. */
+body.has-season-snow .card,
+body.has-season-snow .journal-card,
+body.has-season-snow .assignment-card,
+body.has-season-snow .panel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    var(--shadow-sm);
 }
 
 .seasonal-garland {
@@ -7930,9 +8054,30 @@ svg {
   top: 0;
   left: 0;
   right: 0;
-  height: 36px;
+  height: 42px;
   z-index: 70; /* поверх липкой шапки, ниже модалок */
   pointer-events: none;
+}
+
+/* Тёплое сияние под гирляндой. */
+.seasonal-garland__glow {
+  position: absolute;
+  top: -10px;
+  left: 0;
+  right: 0;
+  height: 54px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 214, 120, 0.22), transparent 70%);
+  animation: seasonal-garland-glow 4.5s ease-in-out infinite;
+}
+
+@keyframes seasonal-garland-glow {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.95;
+  }
 }
 
 .seasonal-garland__wire {
@@ -7940,107 +8085,133 @@ svg {
   inset: 0;
   display: block;
   width: 100%;
-  height: 36px;
+  height: 42px;
 }
 
-.seasonal-garland__wire path {
+.seasonal-garland__wire-line {
   fill: none;
-  stroke: rgba(15, 29, 47, 0.6);
-  stroke-width: 2;
+  stroke: rgba(9, 22, 38, 0.68);
+  stroke-width: 2.4;
   stroke-linecap: round;
 }
 
-/* Лампы висят в самой нижней точке провиса (~21px из 36). */
+/* Лампы висят в самой нижней точке провиса (~26px из 42). */
 .seasonal-bulb {
   position: absolute;
-  top: 19px;
-  width: 10px;
-  margin-left: -5px;
+  top: 24px;
+  width: 13px;
+  margin-left: -6.5px;
 }
 
 .seasonal-bulb::before {
   content: "";
   position: absolute;
-  top: -5px;
-  left: 2.5px;
-  width: 5px;
-  height: 6px;
+  top: -6px;
+  left: 3.5px;
+  width: 6px;
+  height: 7px;
   border-radius: 2px;
-  background: #243b55;
+  background: #1d3450;
 }
 
 .seasonal-bulb i {
   display: block;
-  width: 10px;
-  height: 10px;
+  width: 13px;
+  height: 14px;
   border-radius: 50% 50% 55% 55%;
   background: currentColor;
-  box-shadow: 0 0 9px 2px currentColor;
-  animation: seasonal-bulb-glow 2.6s ease-in-out infinite;
+  box-shadow:
+    0 0 10px 3px currentColor,
+    0 0 20px 6px color-mix(in srgb, currentColor 45%, transparent);
+  animation: seasonal-bulb-glow 2.4s ease-in-out infinite;
 }
 
 @keyframes seasonal-bulb-glow {
   0%,
   100% {
     opacity: 1;
-    filter: brightness(1);
+    filter: brightness(1.08);
   }
   50% {
-    opacity: 0.55;
-    filter: brightness(0.72);
+    opacity: 0.5;
+    filter: brightness(0.62);
   }
 }
 
+/* Шары на проводе. */
 .seasonal-ornament {
   position: absolute;
-  top: 17px;
-  width: 18px;
-  margin-left: -9px;
+  top: 21px;
+  width: 22px;
+  margin-left: -11px;
   transform-origin: 50% 0;
   animation: seasonal-sway 3.6s ease-in-out infinite;
 }
 
 .seasonal-ornament__cap {
   display: block;
-  width: 7px;
-  height: 5px;
+  width: 8px;
+  height: 6px;
   margin: 0 auto;
   border-radius: 2px 2px 0 0;
-  background: linear-gradient(#f6d77a, #c9a227);
+  background: linear-gradient(#f9e29a, #c9a227);
 }
 
 .seasonal-ornament__ball {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--ornament-color, #d62828);
   box-shadow:
-    inset -3px -4px 6px rgba(0, 0, 0, 0.28),
-    0 0 8px rgba(255, 255, 255, 0.35);
+    inset -4px -5px 7px rgba(0, 0, 0, 0.3),
+    inset 3px 3px 5px rgba(255, 255, 255, 0.45),
+    0 0 12px rgba(255, 255, 255, 0.5);
 }
 
 @keyframes seasonal-sway {
   0%,
   100% {
-    transform: rotate(-5deg);
+    transform: rotate(-6deg);
   }
   50% {
-    transform: rotate(5deg);
+    transform: rotate(6deg);
   }
+}
+
+/* Белые снежинки, свисающие с провода между лампами. */
+.seasonal-hanging-snowflake {
+  position: absolute;
+  top: 24px;
+  width: 16px;
+  margin-left: -8px;
+  transform-origin: 50% 0;
+  animation: seasonal-sway 4.2s ease-in-out infinite;
+}
+
+.seasonal-hanging-snowflake svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  stroke: #eaf6ff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px rgba(190, 226, 255, 0.9));
 }
 
 /* Звезда — на стыке двух провисов (провод там у самого верха). */
 .seasonal-star {
   position: absolute;
-  top: 0;
+  top: -4px;
   left: 50%;
-  width: 24px;
-  height: 24px;
-  margin-left: -12px;
-  background: linear-gradient(160deg, #ffe9a3, #ffc53d 60%, #ff9f1c);
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  background: linear-gradient(160deg, #fff4bf, #ffc53d 58%, #ff9f1c);
   clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
-  filter: drop-shadow(0 0 7px rgba(255, 200, 70, 0.85));
+  filter:
+    drop-shadow(0 0 8px rgba(255, 200, 70, 0.95))
+    drop-shadow(0 0 18px rgba(255, 180, 60, 0.6));
   animation: seasonal-twinkle 2.2s ease-in-out infinite;
 }
 
@@ -8051,42 +8222,61 @@ svg {
     opacity: 1;
   }
   50% {
-    transform: scale(1.14) rotate(8deg);
+    transform: scale(1.16) rotate(8deg);
     opacity: 0.85;
   }
 }
 
-/* Гирлянда занимает верхние ~32px — освобождаем место под ней в шапке
+/* «Сугробы» на концах провода. */
+.seasonal-garland__cap {
+  position: absolute;
+  bottom: -2px;
+  width: 90px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 100%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0));
+  filter: blur(1px);
+}
+
+.seasonal-garland__cap--left {
+  left: -20px;
+}
+
+.seasonal-garland__cap--right {
+  right: -20px;
+}
+
+/* Гирлянда занимает верхние ~40px — освобождаем место под ней в шапке
    и на страницах входа, чтобы лампы не легли на логотип и кнопки. */
 body.has-season-garland .topbar__inner {
-  padding-top: 34px;
+  padding-top: 40px;
 }
 
 body.has-season-garland .auth-hero {
-  padding-top: 54px;
+  padding-top: 60px;
 }
 
 body.has-season-garland .admin-login {
-  padding-top: 50px;
+  padding-top: 56px;
 }
 
 @media (max-width: 760px) {
   body.has-season-garland .topbar__inner {
-    padding-top: 34px;
+    padding-top: 38px;
   }
 
   body.has-season-garland .auth-hero {
-    padding-top: 46px;
+    padding-top: 50px;
   }
 
   body.has-season-garland .admin-login {
-    padding-top: 46px;
+    padding-top: 50px;
   }
 }
 
 @media (max-width: 420px) {
   body.has-season-garland .auth-hero {
-    padding-top: 42px;
+    padding-top: 46px;
   }
 }
 
@@ -8107,6 +8297,16 @@ body.has-season-garland .admin-login {
 
   .seasonal-flake:nth-child(4n) {
     top: 82vh;
+  }
+
+  .seasonal-sparkle,
+  .seasonal-snow__frost,
+  .seasonal-garland__glow,
+  .seasonal-bulb i,
+  .seasonal-star,
+  .seasonal-ornament,
+  .seasonal-hanging-snowflake {
+    animation: none !important;
   }
 }
 
