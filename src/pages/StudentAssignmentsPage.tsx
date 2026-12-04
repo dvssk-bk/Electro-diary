@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -56,8 +56,10 @@ export function StudentAssignmentsPage() {
   const [refreshKey, setRefreshKey] = useState(0)
   const [removingSubmissionId, setRemovingSubmissionId] = useState<string | null>(null)
   const [downloadingSubmissionId, setDownloadingSubmissionId] = useState<string | null>(null)
+  const loadSeq = useRef(0)
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current
     if (!active) {
       setAssignments([])
       setSubmissions([])
@@ -73,6 +75,9 @@ export function StudentAssignmentsPage() {
         backend.submissions.mine(),
         backend.journal(active.id),
       ])
+      // Пока запрос выполнялся, могло прийти удаление или новый запрос.
+      // Устаревший ответ не должен возвращать уже удалённую сдачу в список.
+      if (seq !== loadSeq.current) return
       const assignmentIds = new Set(assignmentList.map((assignment) => assignment.id))
       setAssignments(assignmentList)
       setSubmissions(allSubmissions.filter((submission) => assignmentIds.has(submission.assignment_id)))
@@ -80,9 +85,10 @@ export function StudentAssignmentsPage() {
         journal.entries.filter((entry) => entry.student_id === profile?.id),
       )
     } catch (err) {
+      if (seq !== loadSeq.current) return
       setError((err as Error).message)
     } finally {
-      setLoading(false)
+      if (seq === loadSeq.current) setLoading(false)
     }
   }, [active, profile?.id])
 
@@ -179,6 +185,8 @@ export function StudentAssignmentsPage() {
     try {
       await backend.submissions.remove(submission.id)
       toast.success('Работа удалена')
+      // Отменяем ответы запросов, начатых до удаления.
+      loadSeq.current += 1
       setSubmissions((current) => current.filter((item) => item.id !== submission.id))
       setDetailsTarget(null)
       setRefreshKey((value) => value + 1)

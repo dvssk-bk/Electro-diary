@@ -1940,15 +1940,44 @@ export const supabaseBackend: Backend = {
       ]
 
       const uniquePaths = [...new Set(paths)].filter(Boolean)
+
+      if (profile.role === 'student') {
+        // Удаление строки делаем через security definer-функцию: прямой DELETE
+        // под RLS может молча не сработать, и сдача «возвращается» после
+        // обновления списка.
+        const { data: deleted, error: rpcError } = await db.rpc('delete_own_submission', {
+          target: submissionId,
+        })
+        if (rpcError) throw new Error(rpcError.message)
+        if (!deleted) throw new Error('Не удалось удалить работу — возможно, она уже удалена')
+
+        if (uniquePaths.length) {
+          // Строка уже удалена; политика Storage разрешает убрать файлы из
+          // своей папки, пока по заданию нет оценённой работы.
+          const { error: storageError } = await db.storage
+            .from('submissions')
+            .remove(uniquePaths)
+          if (storageError) {
+            console.warn('Работа удалена, но файлы не удалось убрать из Storage', storageError.message)
+          }
+        }
+        return
+      }
+
       if (uniquePaths.length) {
-        // Удаляем объекты до строки сдачи: иначе политика Storage уже не сможет
-        // сопоставить путь с работой и откажет в удалении.
+        // Админу нужно удалить объекты до строки сдачи: политика Storage
+        // проверяет права через is_admin() и работу с файлами.
         const { error: storageError } = await db.storage.from('submissions').remove(uniquePaths)
         if (storageError) throw new Error(storageError.message)
       }
 
-      const { error } = await db.from('submissions').delete().eq('id', submissionId)
+      const { data: deletedRows, error } = await db
+        .from('submissions')
+        .delete()
+        .eq('id', submissionId)
+        .select('id')
       if (error) throw new Error(error.message)
+      if (!deletedRows?.length) throw new Error('Не удалось удалить работу: нет прав')
     },
     async versions(submissionId: string) {
       const { data, error } = await client()
