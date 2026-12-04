@@ -21,6 +21,7 @@ import { Modal } from './Modal'
 import { downloadBlob } from '../lib/download'
 import { Stars } from './Stars'
 import { GradeBadge } from './GradeBadge'
+import { LinkedText } from './LinkedText'
 import { FileViewer } from './viewers/FileViewer'
 import { backend } from '../lib/api'
 import { editingEnabled } from '../lib/supabase'
@@ -36,6 +37,7 @@ import type { SubmissionSticker } from '../lib/types'
 import { formatDateTime, formatSize } from '../lib/format'
 import { gradeLabel, gradeTypeLabel, normalizeGradeType, validateGrade } from '../lib/grades'
 import { fileKind } from '../lib/fileTypes'
+import { submissionFilesOf, type DisplaySubmissionFile } from '../lib/submissionFiles'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
 import { StickerBurst } from './StickerBurst'
@@ -242,6 +244,7 @@ export function ReviewDrawer({
   const [appealError, setAppealError] = useState('')
   const [appealBusy, setAppealBusy] = useState(false)
   const [versions, setVersions] = useState<SubmissionVersion[]>([])
+  const [fileIndex, setFileIndex] = useState(0)
   const [blob, setBlob] = useState<Blob | null>(null)
   const [loading, setLoading] = useState(false)
   const [fileError, setFileError] = useState('')
@@ -296,6 +299,7 @@ export function ReviewDrawer({
     setGradeConfirm(null)
     setEditingText(false)
     setTextValue('')
+    setFileIndex(0)
     setBlob(null)
     setFileError('')
     setAppeals([])
@@ -321,7 +325,10 @@ export function ReviewDrawer({
         setAppeals(appealValue)
         setStickers(stickerValue)
         setLoading(false)
-        await loadBlob(submissionValue.file_path)
+        const initialFile = submissionFilesOf(submissionValue).find(
+          (file) => file.path && !file.deleted,
+        )
+        await loadBlob(initialFile?.path ?? submissionValue.file_path)
       } catch (err) {
         if (!cancelled) {
           setError((err as Error).message)
@@ -357,15 +364,25 @@ export function ReviewDrawer({
   })
   const gradeLockedByRemarks =
     mode === 'admin' && submission?.grade == null && activeAnnotations.length > 0
-  const kind = submission ? fileKind(submission.original_name ?? '') : null
+  const files = submissionFilesOf(submission)
+  const currentFile = files[fileIndex] ?? files[0] ?? null
+  const kind = currentFile
+    ? fileKind(currentFile.name)
+    : submission
+      ? fileKind(submission.original_name ?? '')
+      : null
   const pendingAppeal = appeals.find((appeal) => appeal.status === 'pending') ?? null
-  const fileDeleted = Boolean(
-    submission &&
-      (submission.file_deleted_at ||
-        (!submission.file_path && Boolean(submission.original_name))),
-  )
+  const allFilesDeleted = files.length > 0 && files.every((file) => file.deleted)
+  const fileDeleted =
+    allFilesDeleted ||
+    Boolean(
+      submission &&
+        !files.length &&
+        (submission.file_deleted_at ||
+          (!submission.file_path && Boolean(submission.original_name))),
+    )
   const hasStoredFiles = Boolean(
-    submission && (submission.file_path || versions.some((version) => version.file_path)),
+    files.some((file) => file.path) || versions.some((version) => version.file_path),
   )
   const visibleStickers = stickers.filter((sticker) =>
     mode === 'admin' ? sticker.teacher_id === profile?.id : true,
@@ -373,7 +390,11 @@ export function ReviewDrawer({
   const activeSticker = mode === 'admin' ? visibleStickers[visibleStickers.length - 1]?.emoji ?? null : null
   const firstNegativeIndex = STICKER_OPTIONS.findIndex((option) => option.tone === 'negative')
   const canMark =
-    mode === 'admin' && !fileDeleted && kind && ['pdf', 'docx', 'txt'].includes(kind.preview)
+    mode === 'admin' &&
+    !fileDeleted &&
+    !currentFile?.deleted &&
+    kind &&
+    ['pdf', 'docx', 'txt'].includes(kind.preview)
 
   const pickRect = (page: number, rect: AnnotationRect) => {
     setDraft({ kind: 'pdf', page, rects: [rect] })
@@ -576,19 +597,32 @@ export function ReviewDrawer({
     }
   }
 
-  const download = async () => {
-    if (!submission?.file_path) return
-    const name = submission.original_name || 'работа'
+  const downloadFile = async (file: DisplaySubmissionFile) => {
+    if (!file.path) return
+    const name = file.name || 'работа'
     try {
-      // Viewer уже загрузил файл — скачиваем его сразу, без повторного запроса.
-      if (blob) {
+      // Viewer уже загрузил текущий файл — скачиваем его сразу.
+      if (file === currentFile && blob) {
         downloadBlob(blob, name)
         return
       }
-      downloadBlob(await backend.files.blob(submission.file_path), name)
+      downloadBlob(await backend.files.blob(file.path), name)
     } catch (err) {
       toast.error((err as Error).message)
     }
+  }
+
+  const download = () => {
+    if (currentFile) void downloadFile(currentFile)
+  }
+
+  const selectFile = (index: number) => {
+    const file = files[index]
+    setFileIndex(index)
+    setEditingText(false)
+    setMarkerActive(false)
+    setDraft(null)
+    void loadBlob(file?.deleted ? null : file?.path ?? null)
   }
 
   const downloadVersion = async (version: SubmissionVersion) => {
@@ -663,7 +697,7 @@ export function ReviewDrawer({
 
   if (!open || !submissionId) return null
 
-  const title = submission?.original_name || meta?.assignmentTitle || 'Работа студента'
+  const title = currentFile?.name || meta?.assignmentTitle || 'Работа студента'
   const subtitle = [
     meta?.studentName || (mode === 'student' ? 'Моя работа' : 'Студент'),
     meta?.assignmentTitle,
@@ -699,19 +733,23 @@ export function ReviewDrawer({
             <div className="review-toolbar">
               <div className="review-toolbar__file">
                 {kind ? <span className="file-kind">{kind.label}</span> : null}
-                <span title={submission.original_name ?? undefined}>
-                  {submission.original_name ||
+                <span title={currentFile?.name ?? undefined}>
+                  {currentFile?.name ||
                     (submission.answer_text ? 'Ответ текстом' : 'Файл не прикреплён')}
                 </span>
-                {submission.size ? (
-                  <span className="muted">{formatSize(submission.size)}</span>
+                {currentFile?.size ? (
+                  <span className="muted">{formatSize(currentFile.size)}</span>
                 ) : null}
-                {fileDeleted ? (
+                {currentFile?.deleted ? (
                   <span className="file-deleted-note">удалён после проверки</span>
+                ) : files.length > 1 ? (
+                  <span className="muted">
+                    файл {fileIndex + 1} из {files.length}
+                  </span>
                 ) : null}
               </div>
               <div className="review-toolbar__actions">
-                {submission.file_path && !fileDeleted ? (
+                {currentFile?.path && !currentFile.deleted ? (
                   <button type="button" className="btn btn--ghost btn--sm" onClick={download}>
                     <Download size={16} /> Скачать
                   </button>
@@ -731,6 +769,48 @@ export function ReviewDrawer({
                 ) : null}
               </div>
             </div>
+
+            {files.length > 1 ? (
+              <div className="review-files" data-testid="review-files">
+                {files.map((file, index) => (
+                  <div
+                    key={file.id}
+                    className={`review-files__item ${
+                      index === fileIndex ? 'is-active' : ''
+                    } ${file.deleted ? 'is-deleted' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="review-files__select"
+                      onClick={() => selectFile(index)}
+                      disabled={!file.path || file.deleted}
+                      title={file.name}
+                    >
+                      <span className="file-kind">{fileKind(file.name).label}</span>
+                      <span className="review-files__text">
+                        <strong>{file.name}</strong>
+                        <span>
+                          {file.deleted
+                            ? 'удалён после проверки'
+                            : formatSize(file.size)}
+                        </span>
+                      </span>
+                    </button>
+                    {file.path && !file.deleted ? (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => void downloadFile(file)}
+                        aria-label={`Скачать ${file.name}`}
+                        title="Скачать файл"
+                      >
+                        <Download size={15} />
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
 
             {markerActive ? (
               <div className="marker-banner">
@@ -803,7 +883,9 @@ export function ReviewDrawer({
                 <div className="review-answer__head">
                   <MessageSquare size={15} /> Ответ студента
                 </div>
-                <p>{submission.answer_text}</p>
+                <p>
+                  <LinkedText text={submission.answer_text} />
+                </p>
               </div>
             ) : null}
 
@@ -826,7 +908,7 @@ export function ReviewDrawer({
                     проверки. Оценка, замечания и данные о работе сохранены.
                   </p>
                 </div>
-              ) : !submission.file_path ? (
+              ) : !currentFile?.path ? (
                 <div className="viewer-fallback">
                   <Info size={30} />
                   <h3>
@@ -874,8 +956,8 @@ export function ReviewDrawer({
               ) : (
                 <FileViewer
                   blob={blob}
-                  name={submission.original_name ?? ''}
-                  size={submission.size}
+                  name={currentFile?.name ?? ''}
+                  size={currentFile?.size}
                   annotations={annotations}
                   markerActive={markerActive}
                   onPickRect={pickRect}
@@ -1041,10 +1123,10 @@ export function ReviewDrawer({
                   {gradeLockedByRemarks
                     ? 'Оценка станет доступна после загрузки студентом новой версии или после удаления замечаний.'
                     : gradeType === 'pass_fail'
-                      ? 'Выберите «Зачёт» или «Незачёт». Перед сохранением подтвердите проверку — файл удалится сразу, оценка останется.'
+                      ? 'Выберите «Зачёт» или «Незачёт». Перед сохранением подтвердите проверку — файлы удалятся сразу, оценка останется.'
                       : gradeType === 'points'
-                        ? 'Введите целое число от 0 до 100 и нажмите «Сохранить». Перед сохранением подтвердите проверку — файл удалится сразу.'
-                        : 'Нажмите на звезду, чтобы выставить оценку. Перед сохранением подтвердите проверку — файл удалится сразу. Повторное нажатие снимает оценку.'}
+                        ? 'Введите целое число от 0 до 100 и нажмите «Сохранить». Перед сохранением подтвердите проверку — файлы удалятся сразу.'
+                        : 'Нажмите на звезду, чтобы выставить оценку. Перед сохранением подтвердите проверку — файлы удалятся сразу. Повторное нажатие снимает оценку.'}
                 </p>
               ) : (
                 <p className="grade-card__hint">
@@ -1235,6 +1317,7 @@ export function ReviewDrawer({
 
             {mode === 'student' &&
             editingEnabled &&
+            files.length <= 1 &&
             kind?.preview === 'txt' &&
             submission.grade == null &&
             blob ? (
@@ -1306,7 +1389,7 @@ export function ReviewDrawer({
       >
         <div className="grade-confirm">
           <p>
-            После подтверждения файл работы и все прошлые версии будут <strong>сразу удалены</strong>{' '}
+            После подтверждения все файлы работы и прошлые версии будут <strong>сразу удалены</strong>{' '}
             из хранилища. Оценка, замечания и данные о сдаче останутся в журнале.
           </p>
           <div className="grade-confirm__actions">

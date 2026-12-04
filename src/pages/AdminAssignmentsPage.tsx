@@ -17,12 +17,14 @@ import { DisciplinePicker } from '../components/DisciplinePicker'
 import { ReviewDrawer } from '../components/ReviewDrawer'
 import { EmptyState, ErrorBox, Spinner } from '../components/Feedback'
 import { GradeBadge } from '../components/GradeBadge'
+import { LinkedText } from '../components/LinkedText'
 import { useAuth } from '../context/AuthContext'
 import { useDisciplines } from '../context/DisciplineContext'
 import { useToast } from '../context/ToastContext'
 import { backend } from '../lib/api'
 import { formatDateTime, formatSize, plural } from '../lib/format'
 import { isOverdue } from '../lib/grades'
+import { submissionFilesOf } from '../lib/submissionFiles'
 import type { Assignment, Profile, WorkRow } from '../lib/types'
 
 type WorkStatusFilter = 'all' | 'sent' | 'revise' | 'graded'
@@ -311,41 +313,59 @@ export function AdminAssignmentsPage() {
                         ) : null}
                       </td>
                       <td>
-                        {row.submission.original_name ||
-                        row.submission.file_path ||
-                        row.submission.file_deleted_at ? (
-                          <>
-                            <span
-                              className={`works-file ${
-                                row.submission.file_deleted_at ? 'works-file--deleted' : ''
-                              }`}
-                            >
-                              {row.submission.file_deleted_at ? (
-                                <FileX size={15} />
-                              ) : (
-                                <FolderOpen size={15} />
-                              )}
-                              {row.submission.original_name || 'без файла'}
-                            </span>
-                            <span className="muted">
-                              {row.submission.file_deleted_at
-                                ? 'удалён после проверки'
-                                : formatSize(row.submission.size)}
-                            </span>
-                          </>
-                        ) : null}
-                        {row.submission.answer_text ? (
-                          <span
-                            className="works-answer"
-                            title={row.submission.answer_text}
-                          >
-                            <MessageSquare size={14} /> {row.submission.answer_text}
-                          </span>
-                        ) : !row.submission.file_path ? (
-                          <span className="works-file">
-                            <FolderOpen size={15} /> без файла
-                          </span>
-                        ) : null}
+                        {(() => {
+                          const files = submissionFilesOf(row.submission)
+                          const allDeleted =
+                            files.length > 0 && files.every((file) => file.deleted)
+                          return (
+                            <>
+                              {files.length ? (
+                                <>
+                                  <span
+                                    className={`works-file ${
+                                      allDeleted ? 'works-file--deleted' : ''
+                                    }`}
+                                    title={files.map((file) => file.name).join(', ')}
+                                  >
+                                    {allDeleted ? (
+                                      <FileX size={15} />
+                                    ) : (
+                                      <FolderOpen size={15} />
+                                    )}
+                                    {files.length > 1
+                                      ? `${files.length} файла`
+                                      : files[0].name || 'без файла'}
+                                  </span>
+                                  <span className="muted">
+                                    {allDeleted
+                                      ? 'удалены после проверки'
+                                      : files.length > 1
+                                        ? `${formatSize(
+                                            files.reduce(
+                                              (sum, file) => sum + (file.size ?? 0),
+                                              0,
+                                            ),
+                                          )} всего`
+                                        : formatSize(files[0].size)}
+                                  </span>
+                                </>
+                              ) : null}
+                              {row.submission.answer_text ? (
+                                <span
+                                  className="works-answer"
+                                  title={row.submission.answer_text}
+                                >
+                                  <MessageSquare size={14} />{' '}
+                                  <LinkedText text={row.submission.answer_text} />
+                                </span>
+                              ) : !files.length ? (
+                                <span className="works-file">
+                                  <FolderOpen size={15} /> без файла
+                                </span>
+                              ) : null}
+                            </>
+                          )
+                        })()}
                       </td>
                       <td>
                         <span>{formatDateTime(row.submission.submitted_at)}</span>

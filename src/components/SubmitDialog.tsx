@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import {
   FileUp,
   Info,
@@ -16,7 +16,7 @@ import {
   ACCEPT_ATTR,
   fileKind,
   isAcceptedFile,
-  validateFile,
+  validateFiles,
 } from '../lib/fileTypes'
 import { formatSize } from '../lib/format'
 import { uploadLimitBytes } from '../lib/supabase'
@@ -31,6 +31,26 @@ interface SubmitDialogProps {
   onUploaded: (submission: Submission) => void
 }
 
+function currentFiles(submission?: Submission | null) {
+  if (!submission) return []
+  if (submission.files?.length) return submission.files
+  if (submission.file_path) {
+    return [
+      {
+        id: `legacy-${submission.id}`,
+        submission_id: submission.id,
+        file_path: submission.file_path,
+        original_name: submission.original_name ?? 'Файл',
+        mime: submission.mime,
+        size: submission.size,
+        created_at: submission.submitted_at,
+        file_deleted_at: submission.file_deleted_at,
+      },
+    ]
+  }
+  return []
+}
+
 export function SubmitDialog({
   open,
   onClose,
@@ -38,7 +58,7 @@ export function SubmitDialog({
   submission,
   onUploaded,
 }: SubmitDialogProps) {
-  const [file, setFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<File[]>([])
   const [answerText, setAnswerText] = useState('')
   const [error, setError] = useState('')
   const [progress, setProgress] = useState(0)
@@ -46,10 +66,15 @@ export function SubmitDialog({
   const [dragging, setDragging] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const toast = useToast()
+  const existingFiles = useMemo(() => currentFiles(submission), [submission])
+  const totalSize = useMemo(
+    () => files.reduce((sum, file) => sum + file.size, 0),
+    [files],
+  )
 
   useEffect(() => {
     if (!open) return
-    setFile(null)
+    setFiles([])
     setAnswerText(submission?.answer_text ?? '')
     setError('')
     setProgress(0)
@@ -57,34 +82,49 @@ export function SubmitDialog({
 
   const handleClose = () => {
     if (busy) return
-    setFile(null)
+    setFiles([])
     setAnswerText('')
     setError('')
     setProgress(0)
     onClose()
   }
 
-  const pickFile = (value: File | null | undefined) => {
-    if (!value) return
-    if (!isAcceptedFile(value)) {
-      setError('Неподдерживаемый формат файла. Выберите Office, PDF, TXT, ZIP или RAR.')
-      setFile(null)
-      return
+  const addFiles = (picked: File[]) => {
+    if (!picked.length) return
+    const accepted = picked.filter((file) => {
+      if (!isAcceptedFile(file)) {
+        setError('Неподдерживаемый формат файла. Выберите Office, PDF, TXT, ZIP, RAR или изображение.')
+        return false
+      }
+      return true
+    })
+    if (!accepted.length) return
+    const next = [...files]
+    const seen = new Set(files.map((file) => `${file.name}:${file.size}:${file.lastModified}`))
+    for (const file of accepted) {
+      const key = `${file.name}:${file.size}:${file.lastModified}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      next.push(file)
     }
-    const validation = validateFile(value, uploadLimitBytes)
+    const validation = validateFiles(next, uploadLimitBytes)
     if (validation) {
       setError(validation)
-      setFile(null)
       return
     }
     setError('')
-    setFile(value)
+    setFiles(next)
+  }
+
+  const removeFile = (index: number) => {
+    setFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))
+    setError('')
   }
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     setDragging(false)
-    pickFile(event.dataTransfer.files?.[0])
+    addFiles(Array.from(event.dataTransfer.files ?? []))
   }
 
   const handleSubmit = async () => {
@@ -95,29 +135,34 @@ export function SubmitDialog({
       return
     }
     const text = answerText.trim()
-    if (!file && !text) {
+    if (!files.length && !text) {
       setError('Прикрепите файл или напишите текст ответа')
+      return
+    }
+    const filesError = files.length ? validateFiles(files, uploadLimitBytes) : null
+    if (filesError) {
+      setError(filesError)
       return
     }
     setBusy(true)
     setError('')
-    if (file) setProgress(1)
+    if (files.length) setProgress(1)
     try {
-      const result = file
+      const result = files.length
         ? submission
-          ? await backend.submissions.replace(submission.id, file, setProgress, text || undefined)
-          : await backend.submissions.upload(assignment.id, file, setProgress, text || undefined)
+          ? await backend.submissions.replace(submission.id, files, setProgress, text || undefined)
+          : await backend.submissions.upload(assignment.id, files, setProgress, text || undefined)
         : await backend.submissions.submitText(assignment.id, text)
-      if (file) setProgress(100)
+      if (files.length) setProgress(100)
       toast.success(
-        file
+        files.length
           ? submission
             ? 'Новая версия работы загружена'
             : 'Работа сдана! Отметка «+» появилась в журнале'
           : 'Текстовый ответ сохранён',
       )
       onUploaded(result)
-      setFile(null)
+      setFiles([])
       setAnswerText('')
       setProgress(0)
       onClose()
@@ -129,7 +174,7 @@ export function SubmitDialog({
   }
 
   if (!assignment) return null
-  const kind = file ? fileKind(file.name) : null
+  const hasStoredFiles = existingFiles.length > 0
 
   return (
     <Modal
@@ -141,17 +186,23 @@ export function SubmitDialog({
       closeOnBackdrop={!busy}
     >
       <div className="submit-dialog">
-        {submission?.original_name ? (
+        {hasStoredFiles ? (
           <div className="current-file">
             <Paperclip size={16} />
             <div>
-              <strong>Текущий файл</strong>
-              <span>
-                {submission.original_name}
-                {submission.file_deleted_at
-                  ? ' · файл удалён после проверки'
-                  : ` · ${formatSize(submission.size)}`}
-              </span>
+              <strong>
+                {existingFiles.length > 1
+                  ? `Текущие файлы (${existingFiles.length})`
+                  : 'Текущий файл'}
+              </strong>
+              {existingFiles.map((file) => (
+                <span key={file.id}>
+                  {file.original_name}
+                  {file.file_deleted_at
+                    ? ' · файл удалён после проверки'
+                    : ` · ${formatSize(file.size)}`}
+                </span>
+              ))}
             </div>
           </div>
         ) : null}
@@ -178,17 +229,18 @@ export function SubmitDialog({
               setAnswerText(event.target.value)
               setError('')
             }}
-            placeholder="Напишите короткий ответ, если задание не требует файла"
+            placeholder="Напишите короткий ответ или ссылку на работу"
             disabled={busy}
             data-testid="answer-text"
           />
           <span className="submit-text__hint">
-            Необязательно. Можно сдать только текстом, только файлом или приложить и то, и другое.
+            Необязательно. Можно сдать текстом, файлами или приложить и то, и другое. Ссылки в
+            тексте станут кликабельными.
           </span>
         </div>
 
         <div
-          className={`dropzone ${dragging ? 'is-dragging' : ''} ${file ? 'has-file' : ''}`}
+          className={`dropzone ${dragging ? 'is-dragging' : ''} ${files.length ? 'has-file' : ''}`}
           onDragOver={(event) => {
             event.preventDefault()
             setDragging(true)
@@ -209,44 +261,53 @@ export function SubmitDialog({
             ref={inputRef}
             type="file"
             accept={ACCEPT_ATTR}
+            multiple
             hidden
             data-testid="file-input"
             onChange={(event) => {
-              pickFile(event.target.files?.[0])
+              addFiles(Array.from(event.target.files ?? []))
               event.target.value = ''
             }}
           />
-          {file ? (
-            <div className="dropzone__selected">
-              <span className="file-kind">{kind?.label}</span>
-              <div className="dropzone__file-text">
-                <strong>{file.name}</strong>
-                <span>
-                  {formatSize(file.size)} · нажмите, чтобы выбрать другой файл
-                </span>
+          {files.length ? (
+            <div className="dropzone__selected dropzone__selected--multi">
+              <div className="dropzone__files">
+                {files.map((file, index) => (
+                  <div className="dropzone__file-row" key={`${file.name}-${index}`}>
+                    <span className="file-kind">{fileKind(file.name).label}</span>
+                    <div className="dropzone__file-text">
+                      <strong>{file.name}</strong>
+                      <span>{formatSize(file.size)}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={`Убрать файл ${file.name}`}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        removeFile(index)
+                      }}
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                ))}
               </div>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Убрать файл"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  setFile(null)
-                  setError('')
-                }}
-              >
-                <X size={17} />
-              </button>
+              <span className="dropzone__total">
+                {files.length} {files.length === 1 ? 'файл' : 'файла'} · {formatSize(totalSize)} из{' '}
+                {Math.round(uploadLimitBytes / 1024 / 1024)} МБ · нажмите, чтобы добавить ещё
+              </span>
             </div>
           ) : (
             <div className="dropzone__empty">
               <span className="dropzone__icon">
                 <UploadCloud size={28} />
               </span>
-              <strong>Перетащите файл сюда</strong>
-              <span>или нажмите, чтобы выбрать на устройстве</span>
+              <strong>Перетащите файлы сюда</strong>
+              <span>или нажмите, чтобы выбрать несколько на устройстве</span>
               <small>
-                Office, PDF, TXT, ZIP, RAR · до {Math.round(uploadLimitBytes / 1024 / 1024)} МБ
+                Office, PDF, TXT, ZIP, RAR, изображения · всего до{' '}
+                {Math.round(uploadLimitBytes / 1024 / 1024)} МБ
               </small>
             </div>
           )}
@@ -255,7 +316,7 @@ export function SubmitDialog({
         <div className="hint">
           <Info size={16} />
           <span>
-            Текст ответа и файл привяжутся к заданию и вашему профилю. Изменить ответ можно,
+            Текст ответа и файлы привяжутся к заданию и вашему профилю. Изменить ответ можно,
             пока преподаватель не поставил оценку.
           </span>
         </div>
@@ -266,7 +327,7 @@ export function SubmitDialog({
           </div>
         ) : null}
 
-        {file && (busy || progress > 0) ? (
+        {files.length && (busy || progress > 0) ? (
           <div className="progress-wrap" data-testid="upload-progress">
             <div className="progress-track">
               <div className="progress-bar" style={{ width: `${progress}%` }} />
@@ -283,12 +344,12 @@ export function SubmitDialog({
             type="button"
             className="btn btn--primary"
             onClick={handleSubmit}
-            disabled={busy || (!file && !answerText.trim())}
+            disabled={busy || (!files.length && !answerText.trim())}
             data-testid="submit-upload"
           >
             {busy ? (
               <Loader2 className="spin" size={17} />
-            ) : !file ? (
+            ) : !files.length ? (
               <MessageSquare size={17} />
             ) : submission ? (
               <Replace size={17} />
@@ -296,10 +357,10 @@ export function SubmitDialog({
               <FileUp size={17} />
             )}
             {busy
-              ? file
+              ? files.length
                 ? 'Загружаем…'
                 : 'Сохраняем…'
-              : !file
+              : !files.length
                 ? 'Сохранить ответ'
                 : submission
                   ? 'Загрузить новую версию'

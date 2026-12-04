@@ -90,6 +90,24 @@ export function validateFile(file: File, limitBytes: number): string | null {
   return null
 }
 
+/**
+ * Проверяет набор файлов: каждый по отдельности и все вместе.
+ * Общий лимит считается по сумме размеров, а не по каждому файлу.
+ */
+export function validateFiles(files: File[], limitBytes: number): string | null {
+  if (!files.length) return 'Прикрепите хотя бы один файл'
+  for (const file of files) {
+    const error = validateFile(file, limitBytes)
+    if (error) return error
+  }
+  const total = files.reduce((sum, file) => sum + file.size, 0)
+  if (total > limitBytes) {
+    const mb = Math.round(limitBytes / 1024 / 1024)
+    return `Общий размер файлов больше ${mb} МБ. Уберите часть файлов или уменьшите их.`
+  }
+  return null
+}
+
 export function isVideo(name: string): boolean {
   return fileKind(name).preview === 'video'
 }

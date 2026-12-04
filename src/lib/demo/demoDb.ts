@@ -10,11 +10,12 @@ import type {
   GroupViewer,
   Profile,
   Submission,
+  SubmissionFile,
   SubmissionSticker,
   SubmissionVersion,
 } from '../types'
 const DB_KEY = 'diary_demo_v5'
-const DB_VERSION = 9 as const
+const DB_VERSION = 10 as const
 
 export interface DemoUser {
   login: string
@@ -31,6 +32,7 @@ export interface DemoDb {
   assignments: Assignment[]
   assignmentAttachments: AssignmentAttachment[]
   submissions: Submission[]
+  submissionFiles: SubmissionFile[]
   stickers: SubmissionSticker[]
   versions: SubmissionVersion[]
   annotations: Annotation[]
@@ -64,6 +66,7 @@ export function createSeedDb(): DemoDb {
     assignments: [],
     assignmentAttachments: [],
     submissions: [],
+    submissionFiles: [],
     stickers: [],
     versions: [],
     annotations: [],
@@ -94,6 +97,7 @@ export function loadDb(): DemoDb {
         parsed.assignmentAttachments ??= []
         parsed.groupViewers ??= []
         parsed.stickers ??= []
+        parsed.submissionFiles ??= []
         for (const submission of parsed.submissions ?? []) {
           submission.answer_text ??= null
         }
@@ -118,6 +122,7 @@ export function loadDb(): DemoDb {
         parsed.assignmentAttachments ??= []
         parsed.groupViewers ??= []
         parsed.stickers ??= []
+        parsed.submissionFiles ??= []
         for (const submission of parsed.submissions ?? []) {
           submission.answer_text ??= null
         }
@@ -147,6 +152,7 @@ export function loadDb(): DemoDb {
         parsed.assignmentAttachments ??= []
         parsed.groupViewers ??= []
         parsed.stickers ??= []
+        parsed.submissionFiles ??= []
         for (const submission of parsed.submissions ?? []) {
           submission.answer_text ??= null
         }

@@ -23,11 +23,13 @@ import { ReviewDrawer } from '../components/ReviewDrawer'
 import { Modal } from '../components/Modal'
 import { EmptyState, ErrorBox, Spinner } from '../components/Feedback'
 import { GradeBadge } from '../components/GradeBadge'
+import { LinkedText } from '../components/LinkedText'
 import { useAuth } from '../context/AuthContext'
 import { useDisciplines } from '../context/DisciplineContext'
 import { backend } from '../lib/api'
 import { formatDate, formatDateTime, formatSize, plural } from '../lib/format'
 import { gradeLabel, isOverdue } from '../lib/grades'
+import { submissionFilesOf } from '../lib/submissionFiles'
 import type { Assignment, JournalEntry, Submission } from '../lib/types'
 
 type Filter = 'all' | 'todo' | 'sent' | 'revise' | 'graded'
@@ -142,6 +144,7 @@ export function StudentAssignmentsPage() {
   const detailsSubmission = detailsTarget
     ? byAssignment.get(detailsTarget.id) ?? null
     : null
+  const detailsFiles = submissionFilesOf(detailsSubmission)
   const detailsGraded = detailsSubmission?.grade != null
   const detailsHasRemarks = detailsTarget ? reviseIds.has(detailsTarget.id) : false
   const detailsOverdue =
@@ -266,6 +269,7 @@ export function StudentAssignmentsPage() {
         <div className="assignment-grid">
           {filtered.map((assignment) => {
             const submission = byAssignment.get(assignment.id)
+            const files = submissionFilesOf(submission)
             const graded = submission?.grade != null
             const hasRemarks = reviseIds.has(assignment.id)
             const overdue = !submission && isOverdue(assignment.due_at)
@@ -341,27 +345,35 @@ export function StudentAssignmentsPage() {
 
                 {submission ? (
                   <>
-                    {submission.file_path ||
-                    submission.file_deleted_at ||
-                    !submission.answer_text ? (
+                    {files.length ? (
                       <div
                         className={`assignment-card__file ${
-                          submission.file_deleted_at ? 'assignment-card__file--deleted' : ''
+                          files.every((file) => file.deleted)
+                            ? 'assignment-card__file--deleted'
+                            : ''
                         }`}
                       >
-                        {submission.file_deleted_at ? (
+                        {files.every((file) => file.deleted) ? (
                           <FileX size={15} />
                         ) : (
                           <FileUp size={15} />
                         )}
                         <div>
-                          <strong>{submission.original_name || 'Файл не прикреплён'}</strong>
-                          <span>
-                            {submission.file_deleted_at
-                              ? 'файл удалён после проверки · данные работы сохранены'
-                              : `${formatSize(submission.size)} · сдано ${formatDateTime(
-                                  submission.submitted_at,
-                                )}`}
+                          <strong>
+                            {files.length > 1
+                              ? `Файлы (${files.length})`
+                              : files[0].name || 'Файл не прикреплён'}
+                          </strong>
+                          {files.map((file) => (
+                            <span key={file.id}>
+                              {files.length > 1 ? `${file.name} · ` : ''}
+                              {file.deleted
+                                ? 'удалён после проверки'
+                                : formatSize(file.size)}
+                            </span>
+                          ))}
+                          <span className="muted">
+                            сдано {formatDateTime(submission.submitted_at)}
                           </span>
                         </div>
                       </div>
@@ -371,7 +383,9 @@ export function StudentAssignmentsPage() {
                         <MessageSquare size={15} />
                         <div>
                           <strong>Ответ текстом</strong>
-                          <span>{submission.answer_text}</span>
+                          <span>
+                            <LinkedText text={submission.answer_text} />
+                          </span>
                         </div>
                       </div>
                     ) : null}
@@ -421,8 +435,8 @@ export function StudentAssignmentsPage() {
                           <Replace size={15} />{' '}
                           {hasRemarks
                             ? 'Переделать'
-                            : submission.file_path
-                              ? 'Заменить файл'
+                            : files.length
+                              ? 'Заменить файлы'
                               : 'Изменить ответ'}
                         </button>
                       ) : null}
@@ -582,31 +596,35 @@ export function StudentAssignmentsPage() {
               <h3 className="extra-details__heading">Ваша работа</h3>
               {detailsSubmission ? (
                 <div className="extra-details__work">
-                  {detailsSubmission.file_path ||
-                  detailsSubmission.file_deleted_at ||
-                  !detailsSubmission.answer_text ? (
+                  {detailsFiles.length ? (
                     <div
                       className={`assignment-card__file ${
-                        detailsSubmission.file_deleted_at
+                        detailsFiles.every((file) => file.deleted)
                           ? 'assignment-card__file--deleted'
                           : ''
                       }`}
                     >
-                      {detailsSubmission.file_deleted_at ? (
+                      {detailsFiles.every((file) => file.deleted) ? (
                         <FileX size={18} />
                       ) : (
                         <FileUp size={18} />
                       )}
                       <div>
                         <strong>
-                          {detailsSubmission.original_name || 'Файл не прикреплён'}
+                          {detailsFiles.length > 1
+                            ? `Файлы (${detailsFiles.length})`
+                            : detailsFiles[0].name || 'Файл не прикреплён'}
                         </strong>
-                        <span>
-                          {detailsSubmission.file_deleted_at
-                            ? 'файл удалён после проверки · данные работы сохранены'
-                            : `${formatSize(detailsSubmission.size)} · сдано ${formatDateTime(
-                                detailsSubmission.submitted_at,
-                              )}`}
+                        {detailsFiles.map((file) => (
+                          <span key={file.id}>
+                            {detailsFiles.length > 1 ? `${file.name} · ` : ''}
+                            {file.deleted
+                              ? 'удалён после проверки'
+                              : formatSize(file.size)}
+                          </span>
+                        ))}
+                        <span className="muted">
+                          сдано {formatDateTime(detailsSubmission.submitted_at)}
                         </span>
                       </div>
                     </div>
@@ -616,7 +634,9 @@ export function StudentAssignmentsPage() {
                       <MessageSquare size={16} />
                       <div>
                         <strong>Ответ текстом</strong>
-                        <span>{detailsSubmission.answer_text}</span>
+                        <span>
+                          <LinkedText text={detailsSubmission.answer_text} />
+                        </span>
                       </div>
                     </div>
                   ) : null}
@@ -658,8 +678,8 @@ export function StudentAssignmentsPage() {
                       <Replace size={15} />{' '}
                       {detailsHasRemarks
                         ? 'Переделать'
-                        : detailsSubmission.file_path
-                          ? 'Заменить файл'
+                        : detailsFiles.length
+                          ? 'Заменить файлы'
                           : 'Изменить ответ'}
                     </button>
                   ) : null}

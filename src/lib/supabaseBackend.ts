@@ -19,6 +19,7 @@ import type {
   ProfileInput,
   StudentCredentials,
   Submission,
+  SubmissionFile,
   SubmissionSticker,
   SubmissionVersion,
   TeacherRegistration,
@@ -34,6 +35,7 @@ import {
   safeMime,
   sanitizeFileName,
   validateFile,
+  validateFiles,
 } from './fileTypes'
 import { validateGrade } from './grades'
 import { normalizeProfile, validatePassword, validateProfile } from './profile'
@@ -162,6 +164,44 @@ function withAttachments(
   }))
 }
 
+/**
+ * Подгружает все файлы сдач. Если миграция с таблицей ещё не применена,
+ * тихо возвращает пустую карту — интерфейс продолжит работать со старым
+ * одиночным файлом.
+ */
+async function loadSubmissionFiles(
+  submissionIds: string[],
+): Promise<Map<string, SubmissionFile[]>> {
+  const result = new Map<string, SubmissionFile[]>()
+  for (const ids of chunk([...new Set(submissionIds)], 100)) {
+    const { data, error } = await client()
+      .from('submission_files')
+      .select('*')
+      .in('submission_id', ids)
+      .order('created_at')
+    if (error) {
+      console.warn('Не удалось загрузить список файлов сдачи', error.message)
+      return result
+    }
+    for (const row of (data ?? []) as SubmissionFile[]) {
+      const list = result.get(row.submission_id) ?? []
+      list.push(row)
+      result.set(row.submission_id, list)
+    }
+  }
+  return result
+}
+
+function withSubmissionFiles(
+  submissions: Submission[],
+  files: Map<string, SubmissionFile[]>,
+): Submission[] {
+  return submissions.map((submission) => ({
+    ...submission,
+    files: files.get(submission.id) ?? [],
+  }))
+}
+
 async function requireProfile(): Promise<Profile> {
   const { data, error } = await client().auth.getUser()
   if (error || !data.user) throw new Error('Нужно войти в дневник')
@@ -284,9 +324,10 @@ async function removeStorageObject(
 
 async function deleteFilesForSubmission(submissionId: string): Promise<boolean> {
   const db = client()
-  const [submissionResult, versionsResult] = await Promise.all([
+  const [submissionResult, versionsResult, filesResult] = await Promise.all([
     db.from('submissions').select('file_path').eq('id', submissionId).maybeSingle(),
     db.from('submission_versions').select('file_path').eq('submission_id', submissionId),
+    db.from('submission_files').select('file_path').eq('submission_id', submissionId),
   ])
   if (submissionResult.error) throw new Error(submissionResult.error.message)
   if (versionsResult.error) throw new Error(versionsResult.error.message)
@@ -297,6 +338,11 @@ async function deleteFilesForSubmission(submissionId: string): Promise<boolean> 
         (submissionResult.data as { file_path: string | null } | null)?.file_path ?? null,
         ...((versionsResult.data ?? []) as { file_path: string | null }[]).map(
           (version) => version.file_path,
+        ),
+        ...((filesResult.error
+          ? []
+          : (filesResult.data ?? [])) as { file_path: string | null }[]).map(
+          (file) => file.file_path,
         ),
       ].filter((path): path is string => Boolean(path)),
     ),
@@ -318,6 +364,13 @@ async function deleteFilesForSubmission(submissionId: string): Promise<boolean> 
     .update({ file_path: null, file_deleted_at: deletedAt })
     .eq('submission_id', submissionId)
   if (versionsError) throw new Error(versionsError.message)
+
+  if (!filesResult.error) {
+    await db
+      .from('submission_files')
+      .update({ file_deleted_at: deletedAt })
+      .eq('submission_id', submissionId)
+  }
   return true
 }
 
@@ -336,16 +389,27 @@ async function edgeFunctionError(error: unknown, fallback: string): Promise<stri
   return message
 }
 
+interface StoredUpload {
+  path: string
+  name: string
+  mime: string
+  size: number
+  file: File
+}
+
 async function storeSubmission(
   profile: Profile,
   assignmentId: string,
-  file: File,
+  files: File[],
   onProgress?: UploadProgress,
   answerText?: string | null,
 ): Promise<Submission> {
   const db = client()
   const textError = validateAnswerText(answerText)
   if (textError) throw new Error(textError)
+  const filesError = validateFiles(files, uploadLimitBytes)
+  if (filesError) throw new Error(filesError)
+
   const { data: assignment, error: assignmentError } = await db
     .from('assignments')
     .select('*')
@@ -363,22 +427,38 @@ async function storeSubmission(
     .maybeSingle()
   if (existingError) throw new Error(existingError.message)
   if (existing?.grade != null) {
-    throw new Error('Работа уже оценена — заменить файл больше нельзя')
+    throw new Error('Работа уже оценена — заменить файлы больше нельзя')
   }
 
-  const ext = extensionOf(file.name)
-  if (!ext) throw new Error('У файла нет расширения')
-  const path = `${profile.id}/${assignmentId}/${crypto.randomUUID()}.${ext}`
-  const mime = safeMime(file)
   const version = (existing?.version ?? 0) + 1
+  const totalBytes = files.reduce((sum, file) => sum + file.size, 0)
+  let uploadedBytes = 0
+  const uploads: StoredUpload[] = []
 
-  await uploadFileToStorage('submissions', path, file, mime, onProgress)
+  for (const file of files) {
+    const ext = extensionOf(file.name)
+    if (!ext) throw new Error(`У файла «${file.name}» нет расширения`)
+    const path = `${profile.id}/${assignmentId}/${crypto.randomUUID()}.${ext}`
+    const mime = safeMime(file)
+    const base = uploadedBytes
+    await uploadFileToStorage('submissions', path, file, mime, (value) => {
+      if (!onProgress || totalBytes <= 0) return
+      const current = base + (file.size * value) / 100
+      onProgress(Math.min(99, Math.round((current / totalBytes) * 100)))
+    })
+    uploadedBytes += file.size
+    onProgress?.(Math.min(99, Math.round((uploadedBytes / totalBytes) * 100)))
+    uploads.push({ path, name: sanitizeFileName(file.name), mime, size: file.size, file })
+  }
 
+  const first = uploads[0]
   const payload: Record<string, unknown> = {
-    file_path: path,
-    original_name: sanitizeFileName(file.name),
-    mime,
-    size: file.size,
+    // Старые колонки хранят первый файл: на них опираются политики Storage,
+    // ограничение «один файл» и совместимость с прежними данными.
+    file_path: first.path,
+    original_name: first.name,
+    mime: first.mime,
+    size: first.size,
     submitted_at: new Date().toISOString(),
     status: 'submitted' as const,
     version,
@@ -402,10 +482,10 @@ async function storeSubmission(
       .select('*')
       .single()
     if (error) {
-      await removeStorageObject('submissions', path)
+      await Promise.all(uploads.map((upload) => removeStorageObject('submissions', upload.path)))
       throw new Error(
         error.code === 'PGRST116' || error.code === '42501'
-          ? 'Работа уже оценена или нет прав на замену файла.'
+          ? 'Работа уже оценена или нет прав на замену файлов.'
           : error.message,
       )
     }
@@ -421,23 +501,59 @@ async function storeSubmission(
       .select('*')
       .single()
     if (error) {
-      await removeStorageObject('submissions', path)
+      await Promise.all(uploads.map((upload) => removeStorageObject('submissions', upload.path)))
       throw new Error(error.message)
     }
     submission = data as Submission
   }
 
-  const { error: versionError } = await db.from('submission_versions').insert({
-    submission_id: submission.id,
-    file_path: path,
-    original_name: payload.original_name,
-    mime,
-    size: file.size,
-    version,
-  })
-  if (versionError) console.warn('Не удалось сохранить версию файла', versionError.message)
+  // Файлы текущей сдачи перезаписываем целиком: при замене старые строки
+  // удаляются, а их объекты остаются в истории версий до проверки.
+  await db.from('submission_files').delete().eq('submission_id', submission.id)
 
-  return submission
+  let storedFiles: SubmissionFile[] = uploads.map((upload) => ({
+    id: crypto.randomUUID(),
+    submission_id: submission.id,
+    file_path: upload.path,
+    original_name: upload.name,
+    mime: upload.mime,
+    size: upload.size,
+    created_at: new Date().toISOString(),
+    file_deleted_at: null,
+  }))
+  const { data: fileRows, error: filesInsertError } = await db
+    .from('submission_files')
+    .insert(
+      uploads.map((upload) => ({
+        submission_id: submission.id,
+        file_path: upload.path,
+        original_name: upload.name,
+        mime: upload.mime,
+        size: upload.size,
+      })),
+    )
+    .select('*')
+  if (filesInsertError) {
+    console.warn('Не удалось сохранить список файлов сдачи', filesInsertError.message)
+  } else {
+    storedFiles = (fileRows ?? []) as SubmissionFile[]
+  }
+
+  // История версий: по строке на каждый файл с номером версии сдачи.
+  const { error: versionError } = await db.from('submission_versions').insert(
+    uploads.map((upload) => ({
+      submission_id: submission.id,
+      file_path: upload.path,
+      original_name: upload.name,
+      mime: upload.mime,
+      size: upload.size,
+      version,
+    })),
+  )
+  if (versionError) console.warn('Не удалось сохранить версию файлов', versionError.message)
+
+  onProgress?.(100)
+  return { ...submission, files: storedFiles }
 }
 
 async function storeTextSubmission(
@@ -1565,7 +1681,9 @@ export const supabaseBackend: Backend = {
         .eq('student_id', profile.id)
         .order('submitted_at', { ascending: false })
       if (error) throw new Error(error.message)
-      return (data ?? []) as Submission[]
+      const submissions = (data ?? []) as Submission[]
+      const files = await loadSubmissionFiles(submissions.map((submission) => submission.id))
+      return withSubmissionFiles(submissions, files)
     },
     async list(disciplineId: string, filters: SubmissionFilters = {}): Promise<WorkRow[]> {
       const admin = await requireAdmin()
@@ -1618,12 +1736,19 @@ export const supabaseBackend: Backend = {
       const { data, error } = await query
       if (error) throw new Error(error.message)
 
-      const rows: (WorkRow | null)[] = (data ?? []).map((submission) => {
+      const submissions = (data ?? []) as Submission[]
+      const filesBySubmission = await loadSubmissionFiles(
+        submissions.map((submission) => submission.id),
+      )
+      const rows: (WorkRow | null)[] = submissions.map((submission) => {
         const assignment = assignmentById.get(submission.assignment_id)
         const student = studentById.get(submission.student_id)
         if (!assignment || !student) return null
         return {
-          submission,
+          submission: {
+            ...submission,
+            files: filesBySubmission.get(submission.id) ?? [],
+          },
           assignment,
           student: {
             id: student.id,
@@ -1641,13 +1766,15 @@ export const supabaseBackend: Backend = {
     async get(id: string) {
       const { data, error } = await client().from('submissions').select('*').eq('id', id).single()
       if (error) throw new Error(error.message)
-      return data as Submission
+      const submission = data as Submission
+      const files = await loadSubmissionFiles([submission.id])
+      return withSubmissionFiles([submission], files)[0]
     },
-    async upload(assignmentId, file, onProgress, answerText) {
+    async upload(assignmentId, files, onProgress, answerText) {
       const profile = await requireStudent()
-      return storeSubmission(profile, assignmentId, file, onProgress, answerText)
+      return storeSubmission(profile, assignmentId, files, onProgress, answerText)
     },
-    async replace(submissionId, file, onProgress, answerText) {
+    async replace(submissionId, files, onProgress, answerText) {
       const profile = await requireStudent()
       const { data: submission, error } = await client()
         .from('submissions')
@@ -1657,7 +1784,7 @@ export const supabaseBackend: Backend = {
       if (error) throw new Error(error.message)
       if (!submission) throw new Error('Работа не найдена')
       if (submission.student_id !== profile.id) throw new Error('Это чужая работа')
-      return storeSubmission(profile, submission.assignment_id, file, onProgress, answerText)
+      return storeSubmission(profile, submission.assignment_id, files, onProgress, answerText)
     },
     async submitText(assignmentId: string, text: string) {
       const profile = await requireStudent()
@@ -1742,7 +1869,8 @@ export const supabaseBackend: Backend = {
             .eq('id', submissionId)
             .single()
           if (refreshError) throw new Error(refreshError.message)
-          updated = refreshed as Submission
+          const files = await loadSubmissionFiles([submissionId])
+          updated = withSubmissionFiles([refreshed as Submission], files)[0]
         }
       }
       return updated
@@ -1786,13 +1914,21 @@ export const supabaseBackend: Backend = {
 
       // Сначала собираем файлы всех версий, иначе после каскадного удаления
       // строк узнать их пути будет уже нельзя, и объекты останутся в бакете.
-      const { data: versions } = await db
-        .from('submission_versions')
-        .select('file_path')
-        .eq('submission_id', submissionId)
+      const [versions, files] = await Promise.all([
+        db
+          .from('submission_versions')
+          .select('file_path')
+          .eq('submission_id', submissionId),
+        db.from('submission_files').select('file_path').eq('submission_id', submissionId),
+      ])
       const paths = [
         ...(currentPath ? [currentPath] : []),
-        ...((versions ?? []) as { file_path: string }[]).map((version) => version.file_path),
+        ...((versions.data ?? []) as { file_path: string }[]).map(
+          (version) => version.file_path,
+        ),
+        ...((files.error ? [] : (files.data ?? [])) as { file_path: string }[]).map(
+          (file) => file.file_path,
+        ),
       ]
 
       const uniquePaths = [...new Set(paths)].filter(Boolean)
@@ -1830,7 +1966,7 @@ export const supabaseBackend: Backend = {
         throw new Error('Онлайн-редактирование доступно только для TXT')
       }
       const file = new File([text], submission.original_name as string, { type: 'text/plain' })
-      return storeSubmission(profile, submission.assignment_id, file)
+      return storeSubmission(profile, submission.assignment_id, [file])
     },
     stickers: {
       async list(submissionId: string) {
@@ -1877,11 +2013,19 @@ export const supabaseBackend: Backend = {
       if (!rows.length) return 0
       const submissionIds = rows.map((row) => row.id)
 
-      const { data: versionData, error: versionError } = await db
-        .from('submission_versions')
-        .select('submission_id, file_path')
-        .in('submission_id', submissionIds)
-      if (versionError) throw new Error(versionError.message)
+      const [versionResult, filesResult] = await Promise.all([
+        db
+          .from('submission_versions')
+          .select('submission_id, file_path')
+          .in('submission_id', submissionIds),
+        db
+          .from('submission_files')
+          .select('submission_id, file_path')
+          .in('submission_id', submissionIds),
+      ])
+      if (versionResult.error) throw new Error(versionResult.error.message)
+      const versionData = versionResult.data
+      const fileData = filesResult.error ? [] : filesResult.data
 
       const withFiles = new Set<string>()
       for (const row of rows) {
@@ -1893,6 +2037,12 @@ export const supabaseBackend: Backend = {
       }[]) {
         if (version.file_path) withFiles.add(version.submission_id)
       }
+      for (const file of (fileData ?? []) as {
+        submission_id: string
+        file_path: string | null
+      }[]) {
+        if (file.file_path) withFiles.add(file.submission_id)
+      }
       if (!withFiles.size) return 0
 
       const paths = [
@@ -1901,6 +2051,9 @@ export const supabaseBackend: Backend = {
             ...rows.map((row) => row.file_path),
             ...((versionData ?? []) as { file_path: string | null }[]).map(
               (version) => version.file_path,
+            ),
+            ...((fileData ?? []) as { file_path: string | null }[]).map(
+              (file) => file.file_path,
             ),
           ].filter((path): path is string => Boolean(path)),
         ),
@@ -1926,6 +2079,13 @@ export const supabaseBackend: Backend = {
         .update({ file_path: null, file_deleted_at: deletedAt })
         .in('submission_id', ids)
       if (versionsError) throw new Error(versionsError.message)
+
+      if (!filesResult.error) {
+        await db
+          .from('submission_files')
+          .update({ file_deleted_at: deletedAt })
+          .in('submission_id', ids)
+      }
 
       return ids.length
     },

@@ -107,13 +107,13 @@ export interface Backend {
     get: (id: string) => Promise<Submission>
     upload: (
       assignmentId: string,
-      file: File,
+      files: File[],
       onProgress?: UploadProgress,
       answerText?: string | null,
     ) => Promise<Submission>
     replace: (
       submissionId: string,
-      file: File,
+      files: File[],
       onProgress?: UploadProgress,
       answerText?: string | null,
     ) => Promise<Submission>

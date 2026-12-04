@@ -18,6 +18,7 @@ import type {
   ProfileInput,
   StudentCredentials,
   Submission,
+  SubmissionFile,
   SubmissionVersion,
   TeacherRegistration,
   TestDataResult,
@@ -45,6 +46,7 @@ import {
   safeMime,
   sanitizeFileName,
   validateFile,
+  validateFiles,
 } from '../fileTypes'
 import { validateGrade } from '../grades'
 import { normalizeProfile, validatePassword, validateProfile } from '../profile'
@@ -167,6 +169,30 @@ function canManageSubmission(
   return Boolean(discipline && discipline.teacher_id === profile.id)
 }
 
+/** Дополняет сдачу полным списком файлов, синтезируя старый одиночный файл. */
+function attachDemoFiles(
+  db: ReturnType<typeof loadDb>,
+  submission: Submission,
+): Submission {
+  const files = db.submissionFiles.filter((file) => file.submission_id === submission.id)
+  if (files.length || !submission.file_path) return { ...submission, files }
+  return {
+    ...submission,
+    files: [
+      {
+        id: `legacy-${submission.id}`,
+        submission_id: submission.id,
+        file_path: submission.file_path,
+        original_name: submission.original_name ?? 'Файл',
+        mime: submission.mime,
+        size: submission.size,
+        created_at: submission.submitted_at,
+        file_deleted_at: submission.file_deleted_at,
+      },
+    ],
+  }
+}
+
 async function deleteFilesForSubmission(
   db: ReturnType<typeof loadDb>,
   submissionId: string,
@@ -174,10 +200,14 @@ async function deleteFilesForSubmission(
   const submission = db.submissions.find((item) => item.id === submissionId)
   if (!submission) return false
   const versions = db.versions.filter((item) => item.submission_id === submissionId)
+  const files = db.submissionFiles.filter((item) => item.submission_id === submissionId)
   const paths = new Set<string>()
   if (submission.file_path) paths.add(submission.file_path)
   for (const version of versions) {
     if (version.file_path) paths.add(version.file_path)
+  }
+  for (const file of files) {
+    if (file.file_path) paths.add(file.file_path)
   }
   if (!paths.size) return false
   for (const path of paths) await deleteDemoFile(path)
@@ -188,6 +218,7 @@ async function deleteFilesForSubmission(
     version.file_path = null
     version.file_deleted_at = deletedAt
   }
+  for (const file of files) file.file_deleted_at = deletedAt
   return true
 }
 
@@ -210,6 +241,9 @@ async function removeDisciplineData(
   for (const version of db.versions.filter((item) => submissionIds.has(item.submission_id))) {
     if (version.file_path) await deleteDemoFile(version.file_path)
   }
+  for (const file of db.submissionFiles.filter((item) => submissionIds.has(item.submission_id))) {
+    if (file.file_path) await deleteDemoFile(file.file_path)
+  }
 
   const attachments = db.assignmentAttachments.filter((attachment) =>
     assignmentIds.has(attachment.assignment_id),
@@ -220,6 +254,9 @@ async function removeDisciplineData(
   )
   db.submissions = db.submissions.filter((submission) => !submissionIds.has(submission.id))
   db.versions = db.versions.filter((version) => !submissionIds.has(version.submission_id))
+  db.submissionFiles = db.submissionFiles.filter(
+    (file) => !submissionIds.has(file.submission_id),
+  )
   db.annotations = db.annotations.filter(
     (annotation) => !submissionIds.has(annotation.submission_id),
   )
@@ -243,39 +280,6 @@ function ensureAssignmentForStudent(db: ReturnType<typeof loadDb>, assignmentId:
     throw new Error('Это задание другой группы')
   }
   return assignment
-}
-
-async function storeFile(
-  profile: Profile,
-  assignmentId: string,
-  file: File,
-  onProgress?: UploadProgress,
-): Promise<{ path: string; name: string; mime: string; size: number; version: number; existing: Submission | null }> {
-  if (profile.role !== 'student') throw new Error('Загружать работу может только студент')
-  const db = loadDb()
-  ensureAssignmentForStudent(db, assignmentId, profile)
-
-  const existing =
-    db.submissions.find((s) => s.assignment_id === assignmentId && s.student_id === profile.id) ?? null
-  if (existing?.grade != null) {
-    throw new Error('Работа уже оценена — заменить файл больше нельзя')
-  }
-
-  const ext = extensionOf(file.name)
-  if (!ext) throw new Error('У файла нет расширения')
-  const path = `${profile.id}/${assignmentId}/${demoId()}.${ext}`
-  await putDemoFile(path, file)
-  await simulateProgress(onProgress)
-  onProgress?.(100)
-
-  return {
-    path,
-    name: sanitizeFileName(file.name),
-    mime: safeMime(file),
-    size: file.size,
-    version: (existing?.version ?? 0) + 1,
-    existing,
-  }
 }
 
 function latestVersionTime(db: ReturnType<typeof loadDb>, submissionId: string): number {
@@ -375,6 +379,9 @@ async function removeStudentData(
   for (const version of db.versions.filter((item) => submissionIds.has(item.submission_id))) {
     if (version.file_path) await deleteDemoFile(version.file_path)
   }
+  for (const file of db.submissionFiles.filter((item) => submissionIds.has(item.submission_id))) {
+    if (file.file_path) await deleteDemoFile(file.file_path)
+  }
 
   const extraSubmissions = db.extraSubmissions.filter(
     (submission) => submission.student_id === studentId,
@@ -385,6 +392,9 @@ async function removeStudentData(
 
   db.submissions = db.submissions.filter((submission) => submission.student_id !== studentId)
   db.versions = db.versions.filter((version) => !submissionIds.has(version.submission_id))
+  db.submissionFiles = db.submissionFiles.filter(
+    (file) => !submissionIds.has(file.submission_id),
+  )
   db.annotations = db.annotations.filter(
     (annotation) => !submissionIds.has(annotation.submission_id),
   )
@@ -852,12 +862,18 @@ export const demoBackend: Backend = {
       for (const version of db.versions.filter((v) => submissionIds.has(v.submission_id))) {
         if (version.file_path) await deleteDemoFile(version.file_path)
       }
+      for (const file of db.submissionFiles.filter((f) => submissionIds.has(f.submission_id))) {
+        if (file.file_path) await deleteDemoFile(file.file_path)
+      }
 
       db.groups = db.groups.filter((g) => g.name !== name)
       db.disciplines = db.disciplines.filter((d) => d.group_name !== name)
       db.assignments = db.assignments.filter((a) => a.group_name !== name)
       db.submissions = db.submissions.filter((s) => !submissionIds.has(s.id))
       db.versions = db.versions.filter((v) => !submissionIds.has(v.submission_id))
+      db.submissionFiles = db.submissionFiles.filter(
+        (f) => !submissionIds.has(f.submission_id),
+      )
       db.annotations = db.annotations.filter((a) => !submissionIds.has(a.submission_id))
       db.gradeAppeals = db.gradeAppeals.filter((a) => !submissionIds.has(a.submission_id))
       saveDb()
@@ -1155,7 +1171,10 @@ export const demoBackend: Backend = {
   submissions: {
     async mine() {
       const profile = requireStudent()
-      return loadDb().submissions.filter((s) => s.student_id === profile.id)
+      const db = loadDb()
+      return db.submissions
+        .filter((s) => s.student_id === profile.id)
+        .map((submission) => attachDemoFiles(db, submission))
     },
     async list(disciplineId: string, filters: SubmissionFilters = {}): Promise<WorkRow[]> {
       const admin = requireAdmin()
@@ -1174,7 +1193,7 @@ export const demoBackend: Backend = {
         .filter((s) => !filters.assignmentId || s.assignment_id === filters.assignmentId)
         .filter((s) => !filters.studentId || s.student_id === filters.studentId)
         .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at))
-        .map((s) => rowFor(s, db))
+        .map((s) => rowFor(attachDemoFiles(db, s), db))
         .filter((row): row is WorkRow => row !== null)
     },
     async get(id: string) {
@@ -1185,27 +1204,56 @@ export const demoBackend: Backend = {
       if (!canManageSubmission(db, profile, submission)) {
         throw new Error('Нет доступа к этой работе')
       }
-      return { ...submission }
+      return attachDemoFiles(db, submission)
     },
-    async upload(assignmentId: string, file: File, onProgress?: UploadProgress, answerText?: string | null) {
+    async upload(assignmentId: string, files: File[], onProgress?: UploadProgress, answerText?: string | null) {
       const profile = requireStudent()
       const textError = validateAnswerText(answerText)
       if (textError) throw new Error(textError)
-      const stored = await storeFile(profile, assignmentId, file, onProgress)
+      const filesError = validateFiles(files, uploadLimitBytes)
+      if (filesError) throw new Error(filesError)
+
       const db = loadDb()
+      ensureAssignmentForStudent(db, assignmentId, profile)
+      const existing =
+        db.submissions.find((s) => s.assignment_id === assignmentId && s.student_id === profile.id) ??
+        null
+      if (existing?.grade != null) {
+        throw new Error('Работа уже оценена — заменить файлы больше нельзя')
+      }
+
+      const totalBytes = files.reduce((sum, file) => sum + file.size, 0)
+      let uploadedBytes = 0
+      const uploads: { path: string; name: string; mime: string; size: number }[] = []
+      for (const file of files) {
+        const ext = extensionOf(file.name)
+        if (!ext) throw new Error(`У файла «${file.name}» нет расширения`)
+        const path = `${profile.id}/${assignmentId}/${demoId()}.${ext}`
+        await putDemoFile(path, file)
+        uploadedBytes += file.size
+        onProgress?.(
+          totalBytes > 0 ? Math.min(99, Math.round((uploadedBytes / totalBytes) * 100)) : 99,
+        )
+        uploads.push({
+          path,
+          name: sanitizeFileName(file.name),
+          mime: safeMime(file),
+          size: file.size,
+        })
+      }
+
       const timestamp = new Date().toISOString()
+      const first = uploads[0]
+      const version = (existing?.version ?? 0) + 1
       let submission: Submission
-      if (stored.existing) {
-        // storeFile() читает базу из localStorage заново, поэтому берём запись
-        // из текущего db, иначе изменения останутся в чужой копии объекта.
-        submission =
-          db.submissions.find((item) => item.id === stored.existing!.id) ?? stored.existing
-        submission.file_path = stored.path
-        submission.original_name = stored.name
-        submission.mime = stored.mime
-        submission.size = stored.size
+      if (existing) {
+        submission = existing
+        submission.file_path = first.path
+        submission.original_name = first.name
+        submission.mime = first.mime
+        submission.size = first.size
         if (answerText !== undefined) submission.answer_text = normalizeAnswerText(answerText)
-        submission.version = stored.version
+        submission.version = version
         submission.status = 'submitted'
         submission.submitted_at = timestamp
         submission.reviewed_at = null
@@ -1216,42 +1264,61 @@ export const demoBackend: Backend = {
           id: demoId(),
           assignment_id: assignmentId,
           student_id: profile.id,
-          file_path: stored.path,
-          original_name: stored.name,
-          mime: stored.mime,
-          size: stored.size,
+          file_path: first.path,
+          original_name: first.name,
+          mime: first.mime,
+          size: first.size,
           answer_text: normalizeAnswerText(answerText),
           submitted_at: timestamp,
           grade: null,
           status: 'submitted',
-          version: stored.version,
+          version,
           reviewed_at: null,
           file_deleted_at: null,
           updated_at: timestamp,
         }
         db.submissions.push(submission)
       }
-      db.versions.push({
-        id: demoId(),
-        submission_id: submission.id,
-        file_path: stored.path,
-        original_name: stored.name,
-        mime: stored.mime,
-        size: stored.size,
-        version: stored.version,
-        created_at: timestamp,
-        file_deleted_at: null,
-      })
+
+      // Текущий список файлов заменяем целиком; старые объекты остаются
+      // в истории версий до удаления после проверки.
+      db.submissionFiles = db.submissionFiles.filter(
+        (file) => file.submission_id !== submission.id,
+      )
+      for (const upload of uploads) {
+        db.submissionFiles.push({
+          id: demoId(),
+          submission_id: submission.id,
+          file_path: upload.path,
+          original_name: upload.name,
+          mime: upload.mime,
+          size: upload.size,
+          created_at: timestamp,
+          file_deleted_at: null,
+        })
+        db.versions.push({
+          id: demoId(),
+          submission_id: submission.id,
+          file_path: upload.path,
+          original_name: upload.name,
+          mime: upload.mime,
+          size: upload.size,
+          version,
+          created_at: timestamp,
+          file_deleted_at: null,
+        })
+      }
       saveDb()
-      return { ...submission }
+      onProgress?.(100)
+      return attachDemoFiles(db, submission)
     },
-    async replace(submissionId: string, file: File, onProgress?: UploadProgress, answerText?: string | null) {
+    async replace(submissionId: string, files: File[], onProgress?: UploadProgress, answerText?: string | null) {
       const profile = requireStudent()
       const db = loadDb()
       const submission = db.submissions.find((s) => s.id === submissionId)
       if (!submission) throw new Error('Работа не найдена')
       if (submission.student_id !== profile.id) throw new Error('Это чужая работа')
-      return demoBackend.submissions.upload(submission.assignment_id, file, onProgress, answerText)
+      return demoBackend.submissions.upload(submission.assignment_id, files, onProgress, answerText)
     },
     async submitText(assignmentId: string, text: string) {
       const profile = requireStudent()
@@ -1340,7 +1407,7 @@ export const demoBackend: Backend = {
       } else {
         saveDb()
       }
-      return { ...submission }
+      return attachDemoFiles(db, submission)
     },
     async markSubmitted(assignmentId: string, studentId: string) {
       const admin = requireAdmin()
@@ -1392,8 +1459,12 @@ export const demoBackend: Backend = {
       for (const version of versions) {
         if (version.file_path) await deleteDemoFile(version.file_path)
       }
+      for (const file of db.submissionFiles.filter((f) => f.submission_id === submissionId)) {
+        if (file.file_path) await deleteDemoFile(file.file_path)
+      }
       db.submissions = db.submissions.filter((s) => s.id !== submissionId)
       db.versions = db.versions.filter((v) => v.submission_id !== submissionId)
+      db.submissionFiles = db.submissionFiles.filter((f) => f.submission_id !== submissionId)
       db.annotations = db.annotations.filter((a) => a.submission_id !== submissionId)
       db.gradeAppeals = db.gradeAppeals.filter((a) => a.submission_id !== submissionId)
       saveDb()
@@ -1422,7 +1493,7 @@ export const demoBackend: Backend = {
       }
       const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
       const file = new File([blob], submission.original_name, { type: 'text/plain' })
-      return demoBackend.submissions.replace(submission.id, file)
+      return demoBackend.submissions.replace(submission.id, [file])
     },
     stickers: {
       async list(submissionId: string) {
@@ -1506,6 +1577,12 @@ export const demoBackend: Backend = {
           withFiles.add(version.submission_id)
         }
       }
+      for (const file of db.submissionFiles) {
+        if (reviewedIds.has(file.submission_id) && file.file_path) {
+          paths.add(file.file_path)
+          withFiles.add(file.submission_id)
+        }
+      }
       if (!paths.size) return 0
       for (const path of paths) await deleteDemoFile(path)
 
@@ -1520,6 +1597,9 @@ export const demoBackend: Backend = {
           version.file_path = null
           version.file_deleted_at = deletedAt
         }
+      }
+      for (const file of db.submissionFiles) {
+        if (withFiles.has(file.submission_id)) file.file_deleted_at = deletedAt
       }
       saveDb()
       return withFiles.size
@@ -1918,10 +1998,12 @@ export const demoBackend: Backend = {
       const db = loadDb()
       const current = db.submissions.find((submission) => submission.file_path === path)
       const versionOwner = db.versions.find((version) => version.file_path === path)
-      const versionSubmission = versionOwner
-        ? db.submissions.find((submission) => submission.id === versionOwner.submission_id)
+      const fileOwner = db.submissionFiles.find((file) => file.file_path === path)
+      const ownerId = versionOwner?.submission_id ?? fileOwner?.submission_id
+      const relatedSubmission = ownerId
+        ? db.submissions.find((submission) => submission.id === ownerId)
         : null
-      const owner = current ?? versionSubmission
+      const owner = current ?? relatedSubmission
       if (!owner || !canManageSubmission(db, profile, owner)) {
         throw new Error('Нет доступа к файлу')
       }

@@ -133,6 +133,10 @@ export interface Submission {
   id: string
   assignment_id: string
   student_id: string
+  /**
+   * Первый файл сдачи. Оставлен для совместимости со старыми данными и
+   * политиками; полный список файлов — в `files`.
+   */
   file_path: string | null
   original_name: string | null
   mime: string | null
@@ -146,6 +150,20 @@ export interface Submission {
   reviewed_at: string | null
   file_deleted_at: string | null
   updated_at: string
+  /** Все файлы текущей сдачи. */
+  files?: SubmissionFile[]
+}
+
+/** Один файл, прикреплённый студентом к сдаче. */
+export interface SubmissionFile {
+  id: string
+  submission_id: string
+  file_path: string | null
+  original_name: string
+  mime: string | null
+  size: number | null
+  created_at: string
+  file_deleted_at: string | null
 }
 
 export interface SubmissionSticker {

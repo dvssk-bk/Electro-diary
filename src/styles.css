@@ -3250,6 +3250,48 @@ svg {
   color: var(--muted);
 }
 
+.dropzone__selected--multi {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.dropzone__files {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.dropzone__file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.dropzone__total {
+  font-size: 10px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.text-link {
+  color: var(--navy-700);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-word;
+}
+
+.text-link:hover {
+  color: var(--navy-900);
+}
+
 .file-kind {
   display: inline-grid;
   place-items: center;
@@ -3371,6 +3413,82 @@ svg {
   display: flex;
   gap: 6px;
   align-items: center;
+}
+
+.review-files {
+  display: flex;
+  gap: 7px;
+  padding: 8px 14px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: #fafbfd;
+  flex: none;
+  scrollbar-width: thin;
+}
+
+.review-files__item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 3px 4px 3px 3px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.review-files__item.is-active {
+  border-color: var(--navy-600);
+  box-shadow: 0 0 0 2px rgba(55, 103, 143, 0.14);
+}
+
+.review-files__item.is-deleted {
+  opacity: 0.6;
+}
+
+.review-files__select {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 240px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.review-files__select:disabled {
+  cursor: default;
+}
+
+.review-files__select .file-kind {
+  height: 26px;
+  min-width: 38px;
+  font-size: 8.5px;
+}
+
+.review-files__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.review-files__text strong {
+  font-size: 11px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.review-files__text span {
+  font-size: 9.5px;
+  color: var(--muted);
 }
 
 .marker-banner {
