@@ -754,6 +754,17 @@ svg {
   color: var(--ink);
 }
 
+.btn--danger-ghost {
+  background: #fff;
+  border-color: #efcdcd;
+  color: #a83232;
+}
+
+.btn--danger-ghost:hover:not(:disabled) {
+  background: var(--red-soft);
+  color: #8f2626;
+}
+
 .btn--revise {
   background: var(--red-soft);
   border-color: #efc3c3;

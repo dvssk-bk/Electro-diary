@@ -1903,14 +1903,22 @@ export const supabaseBackend: Backend = {
       return data as Submission
     },
     async remove(submissionId: string) {
-      await requireAdmin()
+      const profile = await requireProfile()
       const db = client()
-      const { data } = await db
+      const { data, error: loadError } = await db
         .from('submissions')
-        .select('file_path')
+        .select('file_path, student_id, grade')
         .eq('id', submissionId)
         .maybeSingle()
-      const currentPath = (data as { file_path: string | null } | null)?.file_path
+      if (loadError) throw new Error(loadError.message)
+      if (!data) throw new Error('Работа не найдена')
+
+      // Студент может удалить только свою ещё не оценённую работу.
+      if (profile.role === 'student') {
+        if (data.student_id !== profile.id) throw new Error('Это чужая работа')
+        if (data.grade != null) throw new Error('Оценённую работу удалить нельзя')
+      }
+      const currentPath = (data as { file_path: string | null }).file_path
 
       // Сначала собираем файлы всех версий, иначе после каскадного удаления
       // строк узнать их пути будет уже нельзя, и объекты останутся в бакете.

@@ -6,14 +6,17 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
+  Download,
   FileUp,
   FileX,
   FolderOpen,
+  Loader2,
   MessageSquare,
   MessageSquareWarning,
   RefreshCw,
   Replace,
   Star,
+  Trash2,
 } from 'lucide-react'
 import { AppShell } from '../components/AppShell'
 import { AssignmentAttachments } from '../components/AssignmentAttachments'
@@ -26,7 +29,9 @@ import { GradeBadge } from '../components/GradeBadge'
 import { LinkedText } from '../components/LinkedText'
 import { useAuth } from '../context/AuthContext'
 import { useDisciplines } from '../context/DisciplineContext'
+import { useToast } from '../context/ToastContext'
 import { backend } from '../lib/api'
+import { downloadFilesAsZip } from '../lib/downloadFiles'
 import { formatDate, formatDateTime, formatSize, plural } from '../lib/format'
 import { gradeLabel, isOverdue } from '../lib/grades'
 import { submissionFilesOf } from '../lib/submissionFiles'
@@ -37,6 +42,7 @@ type Filter = 'all' | 'todo' | 'sent' | 'revise' | 'graded'
 export function StudentAssignmentsPage() {
   const { profile } = useAuth()
   const { active, loading: disciplinesLoading } = useDisciplines()
+  const toast = useToast()
   const [assignments, setAssignments] = useState<Assignment[]>([])
   const [submissions, setSubmissions] = useState<Submission[]>([])
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([])
@@ -48,6 +54,8 @@ export function StudentAssignmentsPage() {
   const [reviewId, setReviewId] = useState<string | null>(null)
   const [detailsTarget, setDetailsTarget] = useState<Assignment | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [removingSubmissionId, setRemovingSubmissionId] = useState<string | null>(null)
+  const [downloadingSubmissionId, setDownloadingSubmissionId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     if (!active) {
@@ -158,6 +166,48 @@ export function StudentAssignmentsPage() {
         : detailsOverdue
           ? 'revise'
           : 'todo'
+
+  const removeSubmission = async (submission: Submission) => {
+    if (
+      !window.confirm(
+        'Удалить работу? Все файлы будут удалены из хранилища, а задание снова появится в списке несданных.',
+      )
+    ) {
+      return
+    }
+    setRemovingSubmissionId(submission.id)
+    try {
+      await backend.submissions.remove(submission.id)
+      toast.success('Работа удалена')
+      setSubmissions((current) => current.filter((item) => item.id !== submission.id))
+      setDetailsTarget(null)
+      setRefreshKey((value) => value + 1)
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setRemovingSubmissionId(null)
+    }
+  }
+
+  const downloadAll = async (
+    submission: Submission,
+    files: ReturnType<typeof submissionFilesOf>,
+    title: string,
+  ) => {
+    setDownloadingSubmissionId(submission.id)
+    try {
+      const count = await downloadFilesAsZip(
+        files,
+        title || 'работа',
+        (path) => backend.files.blob(path),
+      )
+      toast.success(`Скачиваем архив с файлами: ${count}`)
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setDownloadingSubmissionId(null)
+    }
+  }
 
   if (!profile?.group_name) {
     return (
@@ -440,6 +490,37 @@ export function StudentAssignmentsPage() {
                               : 'Изменить ответ'}
                         </button>
                       ) : null}
+                      {files.filter((file) => file.path && !file.deleted).length > 1 ? (
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          onClick={() => void downloadAll(submission, files, assignment.title)}
+                          disabled={downloadingSubmissionId === submission.id}
+                        >
+                          {downloadingSubmissionId === submission.id ? (
+                            <Loader2 className="spin" size={15} />
+                          ) : (
+                            <Download size={15} />
+                          )}{' '}
+                          Скачать все
+                        </button>
+                      ) : null}
+                      {submission.grade == null ? (
+                        <button
+                          type="button"
+                          className="btn btn--danger-ghost btn--sm"
+                          onClick={() => void removeSubmission(submission)}
+                          disabled={removingSubmissionId === submission.id}
+                          data-testid={`remove-${assignment.id}`}
+                        >
+                          {removingSubmissionId === submission.id ? (
+                            <Loader2 className="spin" size={15} />
+                          ) : (
+                            <Trash2 size={15} />
+                          )}{' '}
+                          Удалить
+                        </button>
+                      ) : null}
                     </>
                   ) : (
                     <button
@@ -681,6 +762,42 @@ export function StudentAssignmentsPage() {
                         : detailsFiles.length
                           ? 'Заменить файлы'
                           : 'Изменить ответ'}
+                    </button>
+                  ) : null}
+                  {detailsFiles.filter((file) => file.path && !file.deleted).length > 1 ? (
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      onClick={() =>
+                        void downloadAll(
+                          detailsSubmission,
+                          detailsFiles,
+                          detailsTarget?.title || 'работа',
+                        )
+                      }
+                      disabled={downloadingSubmissionId === detailsSubmission.id}
+                    >
+                      {downloadingSubmissionId === detailsSubmission.id ? (
+                        <Loader2 className="spin" size={15} />
+                      ) : (
+                        <Download size={15} />
+                      )}{' '}
+                      Скачать все
+                    </button>
+                  ) : null}
+                  {detailsSubmission.grade == null ? (
+                    <button
+                      type="button"
+                      className="btn btn--danger-ghost btn--sm"
+                      onClick={() => void removeSubmission(detailsSubmission)}
+                      disabled={removingSubmissionId === detailsSubmission.id}
+                    >
+                      {removingSubmissionId === detailsSubmission.id ? (
+                        <Loader2 className="spin" size={15} />
+                      ) : (
+                        <Trash2 size={15} />
+                      )}{' '}
+                      Удалить
                     </button>
                   ) : null}
                 </>

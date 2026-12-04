@@ -1447,12 +1447,15 @@ export const demoBackend: Backend = {
       return { ...submission }
     },
     async remove(submissionId: string) {
-      const admin = requireAdmin()
+      const profile = requireSession()
       const db = loadDb()
       const submission = db.submissions.find((s) => s.id === submissionId)
       if (!submission) return
-      if (!canManageSubmission(db, admin, submission)) {
+      if (!canManageSubmission(db, profile, submission)) {
         throw new Error('Нет доступа к этой работе')
+      }
+      if (profile.role === 'student' && submission.grade != null) {
+        throw new Error('Оценённую работу удалить нельзя')
       }
       if (submission.file_path) await deleteDemoFile(submission.file_path)
       const versions = db.versions.filter((v) => v.submission_id === submissionId)

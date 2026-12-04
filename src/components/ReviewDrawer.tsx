@@ -1,5 +1,6 @@
 ﻿import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
+  Archive,
   BookOpen,
   Check,
   Download,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react'
 import { Modal } from './Modal'
 import { downloadBlob } from '../lib/download'
+import { downloadFilesAsZip } from '../lib/downloadFiles'
 import { Stars } from './Stars'
 import { GradeBadge } from './GradeBadge'
 import { LinkedText } from './LinkedText'
@@ -257,6 +259,7 @@ export function ReviewDrawer({
   const [gradeConfirm, setGradeConfirm] = useState<number | null>(null)
   const [pointsDraft, setPointsDraft] = useState('')
   const [removing, setRemoving] = useState(false)
+  const [downloadingAll, setDownloadingAll] = useState(false)
   const [editingText, setEditingText] = useState(false)
   const [textValue, setTextValue] = useState('')
   const [savingText, setSavingText] = useState(false)
@@ -577,17 +580,15 @@ export function ReviewDrawer({
 
   const removeSubmission = async () => {
     if (!submission) return
-    if (
-      !window.confirm(
-        'Снять отметку о сдаче? Работа и её файл будут удалены из журнала и хранилища.',
-      )
-    ) {
-      return
-    }
+    const message =
+      mode === 'admin'
+        ? 'Снять отметку о сдаче? Работа и все её файлы будут удалены из журнала и хранилища.'
+        : 'Удалить работу? Все файлы будут удалены из хранилища, а задание снова появится в списке несданных.'
+    if (!window.confirm(message)) return
     setRemoving(true)
     try {
       await backend.submissions.remove(submission.id)
-      toast.success('Отметка снята')
+      toast.success(mode === 'admin' ? 'Отметка снята' : 'Работа удалена')
       onChanged?.()
       onClose()
     } catch (err) {
@@ -614,6 +615,24 @@ export function ReviewDrawer({
 
   const download = () => {
     if (currentFile) void downloadFile(currentFile)
+  }
+
+  const downloadAll = async () => {
+    const available = files.filter((file) => file.path && !file.deleted)
+    if (available.length < 2) return
+    setDownloadingAll(true)
+    try {
+      const count = await downloadFilesAsZip(
+        available,
+        meta?.assignmentTitle || 'работа',
+        (path) => backend.files.blob(path),
+      )
+      toast.success(`Скачиваем архив с файлами: ${count}`)
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setDownloadingAll(false)
+    }
   }
 
   const selectFile = (index: number) => {
@@ -749,6 +768,22 @@ export function ReviewDrawer({
                 ) : null}
               </div>
               <div className="review-toolbar__actions">
+                {files.filter((file) => file.path && !file.deleted).length > 1 ? (
+                  <button
+                    type="button"
+                    className="btn btn--secondary btn--sm"
+                    onClick={downloadAll}
+                    disabled={downloadingAll}
+                    data-testid="download-all"
+                  >
+                    {downloadingAll ? (
+                      <Loader2 className="spin" size={16} />
+                    ) : (
+                      <Archive size={16} />
+                    )}{' '}
+                    Скачать все
+                  </button>
+                ) : null}
                 {currentFile?.path && !currentFile.deleted ? (
                   <button type="button" className="btn btn--ghost btn--sm" onClick={download}>
                     <Download size={16} /> Скачать
@@ -1144,15 +1179,16 @@ export function ReviewDrawer({
                 </p>
               )}
 
-              {mode === 'admin' ? (
+              {mode === 'admin' || submission.grade == null ? (
                 <button
                   type="button"
                   className="text-btn text-btn--danger"
                   onClick={removeSubmission}
                   disabled={removing}
+                  data-testid="remove-submission"
                 >
                   {removing ? <Loader2 className="spin" size={14} /> : <Trash2 size={14} />}
-                  Снять отметку о сдаче
+                  {mode === 'admin' ? 'Снять отметку о сдаче' : 'Удалить работу'}
                 </button>
               ) : null}
             </div>
