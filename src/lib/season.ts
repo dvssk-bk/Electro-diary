@@ -30,6 +30,32 @@ export function isNewYearSeason(date: Date = new Date()): boolean {
 }
 
 /**
+ * Акция «Тайный Санта»: с 1 декабря 00:00 до 1 января 00:00 следующего года.
+ * Конец не включается, поэтому в январе кнопка уже скрыта.
+ */
+export function isSantaCampaign(date: Date = new Date()): boolean {
+  const start = new Date(date.getFullYear(), 11, 1, 0, 0, 0, 0)
+  const end = new Date(date.getFullYear() + 1, 0, 1, 0, 0, 0, 0)
+  return date >= start && date < end
+}
+
+/**
+ * Показывать ли акцию: календарь или ручное превью через адрес
+ * ?santa=1 (в том числе внутри хеша: #/journal?santa=1).
+ */
+export function isSantaCampaignVisible(
+  date: Date = new Date(),
+  href: string = window.location.href,
+): boolean {
+  const url = new URL(href)
+  const fromHash = new URLSearchParams(url.hash.split('?')[1] ?? '').get('santa')
+  const override = url.searchParams.get('santa') ?? fromHash
+  if (override === '1' || override === 'on') return true
+  if (override === '0' || override === 'off') return false
+  return isSantaCampaign(date)
+}
+
+/**
  * Эксклюзивное зимнее оформление в настройках профиля.
  * Доступно с 1 декабря по последний день февраля включительно.
  */

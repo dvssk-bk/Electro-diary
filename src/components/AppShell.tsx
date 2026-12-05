@@ -20,6 +20,7 @@ import { pageBackgroundStyle, seasonalThemeOf } from '../lib/profile'
 import { automaticSeasonalTheme } from '../lib/season'
 import { Avatar } from './Avatar'
 import { NotificationBell } from './NotificationBell'
+import { SantaPromo } from './SantaPromo'
 import { SeasonalScene } from './SeasonalScene'
 
 interface AppShellProps {
@@ -111,6 +112,7 @@ export function AppShell({ role, children }: AppShellProps) {
                 <Repeat2 size={14} />
               </button>
             ) : null}
+            <SantaPromo />
             <NotificationBell />
             {profile ? (
               profile.role === 'admin' ? (
