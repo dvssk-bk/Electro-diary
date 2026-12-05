@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowUpRight, Gift, HeartHandshake, ShieldCheck, Sparkles } from 'lucide-react'
 import { Modal } from './Modal'
 import { isSantaCampaignVisible } from '../lib/season'
@@ -32,6 +32,14 @@ const FEATURES = [
  */
 export function SantaPromo() {
   const [open, setOpen] = useState(false)
+  const [, setTick] = useState(0)
+
+  // Перепроверяем время, чтобы кнопка исчезла в ближайшую полночь по МСК,
+  // даже если страница оставалась открытой.
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((value) => value + 1), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   if (!isSantaCampaignVisible()) return null
 
@@ -100,8 +108,9 @@ export function SantaPromo() {
           </div>
 
           <p className="santa-modal__note">
-            Без случайных людей и обязательств: контакты открываются только после
-            того, как пара найдена. Участие бесплатное.
+            Акция действует до 31 декабря. Без случайных людей и обязательств:
+            контакты открываются только после того, как пара найдена. Участие
+            бесплатное.
           </p>
         </div>
       </Modal>

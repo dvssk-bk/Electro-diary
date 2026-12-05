@@ -4,6 +4,7 @@
  * Снег: с 1 декабря по последний день февраля (28 или 29 — зависит от года).
  * Новогоднее оформление: с 25 декабря 00:00 по 1 января 00:00 — ровно
  * праздничная неделя и новогодняя ночь.
+ * Акция «Тайный Санта»: с 1 декабря 00:00 до 31 декабря 00:00 по МСК.
  *
  * Даты проверяются в конце года, поэтому «сезон» пересекает границу лета
  * по календарю, а не по году: 31 декабря — гирлянда, 1 января — гирлянда,
@@ -29,14 +30,37 @@ export function isNewYearSeason(date: Date = new Date()): boolean {
   return date.getMonth() === 11 && date.getDate() >= 25
 }
 
+/** Московское время: UTC+3, без перехода на летнее время. */
+const MSK_OFFSET_MS = 3 * 60 * 60 * 1000
+
+/** Границы акции «Тайный Санта» в миллисекундах (00:00 по МСК). */
+export interface SantaCampaignWindow {
+  start: number
+  end: number
+}
+
+/** Год акции по московскому календарю. */
+function moscowYear(date: Date): number {
+  return new Date(date.getTime() + MSK_OFFSET_MS).getUTCFullYear()
+}
+
+/** Окно акции: 1 декабря 00:00 — 31 декабря 00:00 по МСК. */
+export function santaCampaignWindow(date: Date = new Date()): SantaCampaignWindow {
+  const year = moscowYear(date)
+  return {
+    start: Date.UTC(year, 11, 1, 0, 0, 0, 0) - MSK_OFFSET_MS,
+    end: Date.UTC(year, 11, 31, 0, 0, 0, 0) - MSK_OFFSET_MS,
+  }
+}
+
 /**
- * Акция «Тайный Санта»: с 1 декабря 00:00 до 1 января 00:00 следующего года.
- * Конец не включается, поэтому в январе кнопка уже скрыта.
+ * Акция «Тайный Санта»: с 1 декабря 00:00 до 31 декабря 00:00 по МСК.
+ * Конец не включается, поэтому 31 декабря кнопка уже скрыта.
  */
 export function isSantaCampaign(date: Date = new Date()): boolean {
-  const start = new Date(date.getFullYear(), 11, 1, 0, 0, 0, 0)
-  const end = new Date(date.getFullYear() + 1, 0, 1, 0, 0, 0, 0)
-  return date >= start && date < end
+  const { start, end } = santaCampaignWindow(date)
+  const time = date.getTime()
+  return time >= start && time < end
 }
 
 /**
