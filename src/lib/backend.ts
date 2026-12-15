@@ -169,7 +169,10 @@ export interface Backend {
       assignmentId: string,
       file: File,
       onProgress?: UploadProgress,
+      answerText?: string | null,
     ) => Promise<ExtraSubmission>
+    /** Сдаёт доп. задание коротким текстом без файла. */
+    submitText: (assignmentId: string, text: string) => Promise<ExtraSubmission>
     removeSubmission: (submissionId: string) => Promise<void>
     setGrade: (submissionId: string, grade: number | null) => Promise<ExtraSubmission>
     leaderboard: () => Promise<ExtraLeaderboardEntry[]>

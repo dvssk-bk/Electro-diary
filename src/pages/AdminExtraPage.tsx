@@ -6,6 +6,7 @@ import {
   FileX,
   FolderOpen,
   Loader2,
+  MessageSquare,
   Pencil,
   Plus,
   RefreshCw,
@@ -18,6 +19,7 @@ import {
 import { AppShell } from '../components/AppShell'
 import { Modal } from '../components/Modal'
 import { EmptyState, ErrorBox, Spinner } from '../components/Feedback'
+import { LinkedText } from '../components/LinkedText'
 import { ExtraAssignmentDialog } from '../components/ExtraAssignmentDialog'
 import { ExtraFileDialog } from '../components/ExtraFileDialog'
 import { ExtraLeaderboard } from '../components/ExtraLeaderboard'
@@ -136,7 +138,7 @@ function ExtraWorksDialog({ open, assignment, onClose, onChanged }: ExtraWorksDi
               <thead>
                 <tr>
                   <th>Студент</th>
-                  <th>Файл</th>
+                  <th>Работа</th>
                   <th>Сдано</th>
                   <th>Баллы</th>
                   <th />
@@ -169,6 +171,15 @@ function ExtraWorksDialog({ open, assignment, onClose, onChanged }: ExtraWorksDi
                       </span>
                     </td>
                     <td>
+                      {row.submission.answer_text ? (
+                        <span
+                          className="works-answer"
+                          title={row.submission.answer_text}
+                        >
+                          <MessageSquare size={14} />{' '}
+                          <LinkedText text={row.submission.answer_text} />
+                        </span>
+                      ) : null}
                       {row.submission.file_path ? (
                         <button
                           type="button"
@@ -183,16 +194,23 @@ function ExtraWorksDialog({ open, assignment, onClose, onChanged }: ExtraWorksDi
                           <FileX size={15} />
                           {row.submission.original_name || 'файл'}
                         </span>
-                      ) : (
+                      ) : row.submission.original_name ? (
+                        <span className="works-file">
+                          <FileX size={15} />
+                          {row.submission.original_name}
+                        </span>
+                      ) : row.submission.answer_text ? null : (
                         <span className="works-file">
                           <FolderOpen size={15} /> без файла
                         </span>
                       )}
-                      <span className="muted">
-                        {row.submission.file_deleted_at
-                          ? 'удалён после проверки'
-                          : formatSize(row.submission.size)}
-                      </span>
+                      {row.submission.original_name ? (
+                        <span className="muted">
+                          {row.submission.file_deleted_at
+                            ? 'удалён после проверки'
+                            : formatSize(row.submission.size)}
+                        </span>
+                      ) : null}
                     </td>
                     <td>
                       <span>{formatDateTime(row.submission.submitted_at)}</span>
@@ -242,7 +260,7 @@ function ExtraWorksDialog({ open, assignment, onClose, onChanged }: ExtraWorksDi
           <EmptyState
             icon={<ClipboardCheck size={30} />}
             title="Работ пока нет"
-            text="Студенты увидят задание на вкладке «Доп. задание» и смогут прикрепить файл."
+            text="Студенты увидят задание на вкладке «Доп. задание» и смогут прикрепить файл или отправить текст."
           />
         )}
       </Modal>

@@ -15,7 +15,7 @@ import type {
   SubmissionVersion,
 } from '../types'
 const DB_KEY = 'diary_demo_v5'
-const DB_VERSION = 10 as const
+const DB_VERSION = 11 as const
 
 export interface DemoUser {
   login: string
@@ -101,6 +101,9 @@ export function loadDb(): DemoDb {
         for (const submission of parsed.submissions ?? []) {
           submission.answer_text ??= null
         }
+        for (const submission of parsed.extraSubmissions ?? []) {
+          submission.answer_text ??= null
+        }
         for (const user of parsed.users) {
           user.profile.profile_cover_url ??= null
           user.profile.profile_cover_zoom ??= null
@@ -124,6 +127,9 @@ export function loadDb(): DemoDb {
         parsed.stickers ??= []
         parsed.submissionFiles ??= []
         for (const submission of parsed.submissions ?? []) {
+          submission.answer_text ??= null
+        }
+        for (const submission of parsed.extraSubmissions ?? []) {
           submission.answer_text ??= null
         }
         for (const user of parsed.users) {
@@ -154,6 +160,9 @@ export function loadDb(): DemoDb {
         parsed.stickers ??= []
         parsed.submissionFiles ??= []
         for (const submission of parsed.submissions ?? []) {
+          submission.answer_text ??= null
+        }
+        for (const submission of parsed.extraSubmissions ?? []) {
           submission.answer_text ??= null
         }
         for (const user of parsed.users) {

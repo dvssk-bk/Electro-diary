@@ -2285,8 +2285,10 @@ export const supabaseBackend: Backend = {
         })
       return rows.filter((row): row is ExtraWorkRow => row !== null)
     },
-    async upload(assignmentId: string, file: File, onProgress?: UploadProgress) {
+    async upload(assignmentId: string, file: File, onProgress?: UploadProgress, answerText?: string | null) {
       const student = await requireStudent()
+      const textError = validateAnswerText(answerText)
+      if (textError) throw new Error(textError)
       const validation = validateFile(file, uploadLimitBytes)
       if (validation) throw new Error(validation)
       const db = client()
@@ -2327,6 +2329,14 @@ export const supabaseBackend: Backend = {
         reviewed_at: null,
         file_deleted_at: null,
         updated_at: timestamp,
+      } as Record<string, unknown>
+
+      // Не отправляем answer_text, пока он реально не нужен: так загрузка файла
+      // продолжает работать и до применения миграции с новой колонкой.
+      if (answerText !== undefined) {
+        payload.answer_text = normalizeAnswerText(answerText)
+      } else if ((existing as ExtraSubmission | null)?.answer_text != null) {
+        payload.answer_text = (existing as ExtraSubmission).answer_text
       }
 
       let submission: ExtraSubmission
@@ -2363,6 +2373,77 @@ export const supabaseBackend: Backend = {
         submission = data as ExtraSubmission
       }
       return submission
+    },
+    async submitText(assignmentId: string, text: string) {
+      const student = await requireStudent()
+      const textError = validateAnswerText(text)
+      if (textError) throw new Error(textError)
+      const answerText = normalizeAnswerText(text)
+      if (!answerText) throw new Error('Введите текст ответа или приложите файл')
+
+      const db = client()
+      const { data: assignment, error: assignmentError } = await db
+        .from('extra_assignments')
+        .select('id')
+        .eq('id', assignmentId)
+        .maybeSingle()
+      if (assignmentError) throw new Error(assignmentError.message)
+      if (!assignment) throw new Error('Доп. задание не найдено')
+
+      const { data: existing, error: existingError } = await db
+        .from('extra_submissions')
+        .select('*')
+        .eq('assignment_id', assignmentId)
+        .eq('student_id', student.id)
+        .maybeSingle()
+      if (existingError) throw new Error(existingError.message)
+      if ((existing as ExtraSubmission | null)?.grade != null) {
+        throw new Error('Работа уже оценена — изменить ответ больше нельзя')
+      }
+
+      const timestamp = new Date().toISOString()
+      if (existing) {
+        const { data, error } = await db
+          .from('extra_submissions')
+          .update({
+            answer_text: answerText,
+            status: 'submitted',
+            reviewed_at: null,
+            updated_at: timestamp,
+          })
+          .eq('id', (existing as ExtraSubmission).id)
+          .select('*')
+          .single()
+        if (error) {
+          throw new Error(
+            error.code === 'PGRST116' || error.code === '42501'
+              ? 'Работа уже оценена или нет прав на изменение ответа.'
+              : error.message,
+          )
+        }
+        return data as ExtraSubmission
+      }
+
+      const { data, error } = await db
+        .from('extra_submissions')
+        .insert({
+          assignment_id: assignmentId,
+          student_id: student.id,
+          file_path: null,
+          original_name: null,
+          mime: null,
+          size: null,
+          answer_text: answerText,
+          submitted_at: timestamp,
+          grade: null,
+          status: 'submitted',
+          reviewed_at: null,
+          updated_at: timestamp,
+        })
+        .select('*')
+        .single()
+      if (error) throw new Error(error.message)
+      return data as ExtraSubmission
     },
     async removeSubmission(submissionId: string) {
       await requireAdmin()

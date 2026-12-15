@@ -1806,8 +1806,15 @@ export const demoBackend: Backend = {
         .map((submission) => extraRowFor(submission, db))
         .filter((row): row is ExtraWorkRow => row !== null)
     },
-    async upload(assignmentId: string, file: File, onProgress?: UploadProgress) {
+    async upload(
+      assignmentId: string,
+      file: File,
+      onProgress?: UploadProgress,
+      answerText?: string | null,
+    ) {
       const student = requireStudent()
+      const textError = validateAnswerText(answerText)
+      if (textError) throw new Error(textError)
       const validation = validateFile(file, uploadLimitBytes)
       if (validation) throw new Error(validation)
       const db = loadDb()
@@ -1837,6 +1844,7 @@ export const demoBackend: Backend = {
         existing.original_name = sanitizeFileName(file.name)
         existing.mime = mime
         existing.size = file.size
+        if (answerText !== undefined) existing.answer_text = normalizeAnswerText(answerText)
         existing.submitted_at = timestamp
         existing.grade = null
         existing.status = 'submitted'
@@ -1854,6 +1862,53 @@ export const demoBackend: Backend = {
           original_name: sanitizeFileName(file.name),
           mime,
           size: file.size,
+          answer_text: normalizeAnswerText(answerText),
+          submitted_at: timestamp,
+          grade: null,
+          status: 'submitted',
+          reviewed_at: null,
+          updated_at: timestamp,
+        }
+        db.extraSubmissions.push(submission)
+      }
+      saveDb()
+      return { ...submission }
+    },
+    async submitText(assignmentId: string, text: string) {
+      const student = requireStudent()
+      const textError = validateAnswerText(text)
+      if (textError) throw new Error(textError)
+      const answerText = normalizeAnswerText(text)
+      if (!answerText) throw new Error('Введите текст ответа или приложите файл')
+      const db = loadDb()
+      const assignment = findExtraAssignment(db, assignmentId)
+      if (!assignment) throw new Error('Доп. задание не найдено')
+      const existing =
+        db.extraSubmissions.find(
+          (submission) =>
+            submission.assignment_id === assignmentId && submission.student_id === student.id,
+        ) ?? null
+      if (existing?.grade != null) {
+        throw new Error('Работа уже оценена — изменить ответ больше нельзя')
+      }
+      const timestamp = new Date().toISOString()
+      let submission: ExtraSubmission
+      if (existing) {
+        existing.answer_text = answerText
+        existing.status = 'submitted'
+        existing.reviewed_at = null
+        existing.updated_at = timestamp
+        submission = existing
+      } else {
+        submission = {
+          id: demoId(),
+          assignment_id: assignmentId,
+          student_id: student.id,
+          file_path: null,
+          original_name: null,
+          mime: null,
+          size: null,
+          answer_text: answerText,
           submitted_at: timestamp,
           grade: null,
           status: 'submitted',

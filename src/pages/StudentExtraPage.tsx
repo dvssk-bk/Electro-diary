@@ -6,6 +6,7 @@ import {
   FileUp,
   FileX,
   FolderOpen,
+  MessageSquare,
   RefreshCw,
   Replace,
   Sparkles,
@@ -13,6 +14,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import { AppShell } from '../components/AppShell'
+import { LinkedText } from '../components/LinkedText'
 import { Modal } from '../components/Modal'
 import { EmptyState, ErrorBox, Spinner } from '../components/Feedback'
 import { ExtraFileDialog } from '../components/ExtraFileDialog'
@@ -197,29 +199,45 @@ export function StudentExtraPage() {
                     </div>
 
                     {submission ? (
-                      <div
-                        className={`assignment-card__file ${
-                          submission.file_deleted_at
-                            ? 'assignment-card__file--deleted'
-                            : ''
-                        }`}
-                      >
-                        {submission.file_deleted_at ? (
-                          <FileX size={18} />
-                        ) : (
-                          <FileText size={18} />
-                        )}
-                        <div>
-                          <strong>{submission.original_name || 'Файл работы'}</strong>
-                          <span>
-                            {submission.file_deleted_at
-                              ? 'файл удалён после проверки · данные работы сохранены'
-                              : `${formatSize(submission.size)} · сдано ${formatDateTime(
-                                  submission.submitted_at,
-                                )}`}
-                          </span>
-                        </div>
-                      </div>
+                      <>
+                        {submission.answer_text ? (
+                          <div className="assignment-card__answer">
+                            <MessageSquare size={15} />
+                            <div>
+                              <strong>Ответ текстом</strong>
+                              <span>
+                                <LinkedText text={submission.answer_text} />
+                              </span>
+                            </div>
+                          </div>
+                        ) : null}
+
+                        {submission.original_name ? (
+                          <div
+                            className={`assignment-card__file ${
+                              submission.file_deleted_at
+                                ? 'assignment-card__file--deleted'
+                                : ''
+                            }`}
+                          >
+                            {submission.file_deleted_at ? (
+                              <FileX size={18} />
+                            ) : (
+                              <FileText size={18} />
+                            )}
+                            <div>
+                              <strong>{submission.original_name}</strong>
+                              <span>
+                                {submission.file_deleted_at
+                                  ? 'файл удалён после проверки · данные работы сохранены'
+                                  : `${formatSize(submission.size)} · сдано ${formatDateTime(
+                                      submission.submitted_at,
+                                    )}`}
+                              </span>
+                            </div>
+                          </div>
+                        ) : null}
+                      </>
                     ) : null}
 
                     <div className="extra-student-card__status">
@@ -265,7 +283,7 @@ export function StudentExtraPage() {
                           onClick={() => openSubmit(assignment)}
                         >
                           {submission ? <Replace size={15} /> : <FileUp size={15} />}
-                          {submission ? 'Заменить файл' : 'Сдать работу'}
+                          {submission ? 'Изменить работу' : 'Сдать работу'}
                         </button>
                       ) : null}
                     </div>
@@ -335,8 +353,8 @@ export function StudentExtraPage() {
                     : detailsSubmission
                       ? 'Преподаватель проверит её и выставит баллы.'
                       : detailsOverdue
-                        ? 'Работа не сдана. Отправьте файл, если преподаватель ещё принимает работы.'
-                        : 'Прикрепите файл, пока не истёк срок сдачи.'}
+                        ? 'Работа не сдана. Отправьте файл или текст, если преподаватель ещё принимает работы.'
+                        : 'Прикрепите файл или напишите ответ, пока не истёк срок сдачи.'}
                 </span>
               </div>
               {detailsGraded ? (
@@ -377,33 +395,46 @@ export function StudentExtraPage() {
               <h3 className="extra-details__heading">Ваша работа</h3>
               {detailsSubmission ? (
                 <div className="extra-details__work">
-                  <div
-                    className={`assignment-card__file ${
-                      detailsSubmission.file_deleted_at
-                        ? 'assignment-card__file--deleted'
-                        : ''
-                    }`}
-                  >
-                    {detailsSubmission.file_deleted_at ? (
-                      <FileX size={18} />
-                    ) : (
-                      <FileText size={18} />
-                    )}
-                    <div>
-                      <strong>{detailsSubmission.original_name || 'Файл работы'}</strong>
-                      <span>
-                        {detailsSubmission.file_deleted_at
-                          ? 'файл удалён после проверки · данные работы сохранены'
-                          : `${formatSize(detailsSubmission.size)} · сдано ${formatDateTime(
-                              detailsSubmission.submitted_at,
-                            )}`}
-                      </span>
+                  {detailsSubmission.answer_text ? (
+                    <div className="assignment-card__answer">
+                      <MessageSquare size={16} />
+                      <div>
+                        <strong>Ответ текстом</strong>
+                        <span>
+                          <LinkedText text={detailsSubmission.answer_text} />
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  ) : null}
+                  {detailsSubmission.original_name ? (
+                    <div
+                      className={`assignment-card__file ${
+                        detailsSubmission.file_deleted_at
+                          ? 'assignment-card__file--deleted'
+                          : ''
+                      }`}
+                    >
+                      {detailsSubmission.file_deleted_at ? (
+                        <FileX size={18} />
+                      ) : (
+                        <FileText size={18} />
+                      )}
+                      <div>
+                        <strong>{detailsSubmission.original_name}</strong>
+                        <span>
+                          {detailsSubmission.file_deleted_at
+                            ? 'файл удалён после проверки · данные работы сохранены'
+                            : `${formatSize(detailsSubmission.size)} · сдано ${formatDateTime(
+                                detailsSubmission.submitted_at,
+                              )}`}
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               ) : (
                 <div className="extra-details__empty">
-                  <FileUp size={18} /> Файл ещё не прикреплён.
+                  <FileUp size={18} /> Работа ещё не сдана.
                 </div>
               )}
             </section>
@@ -431,7 +462,7 @@ export function StudentExtraPage() {
                   }}
                 >
                   {detailsSubmission ? <Replace size={15} /> : <FileUp size={15} />}
-                  {detailsSubmission ? 'Заменить файл' : 'Сдать работу'}
+                  {detailsSubmission ? 'Изменить работу' : 'Сдать работу'}
                 </button>
               ) : null}
             </div>
