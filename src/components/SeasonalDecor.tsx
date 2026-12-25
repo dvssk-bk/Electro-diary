@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useEffects } from '../context/EffectsContext'
 import { resolveSeason } from '../lib/season'
 
 type FlakeTier = 'far' | 'mid' | 'near'
@@ -196,6 +197,8 @@ function SnowflakeGlyph() {
  * гирлянду с шарами, снежинками и подарками и праздничную подсветку шапки.
  */
 export function SeasonalDecor() {
+  const { mode } = useEffects()
+  const active = mode !== 'off'
   const { snow, garland } = useMemo(() => resolveSeason(), [])
   const [compact, setCompact] = useState(false)
 
@@ -207,26 +210,55 @@ export function SeasonalDecor() {
     return () => query.removeEventListener('change', update)
   }, [])
 
-  const counts = useMemo<Record<FlakeTier, number>>(
-    () => (compact ? { far: 26, mid: 20, near: 10 } : FLAKE_COUNTS),
-    [compact],
+  const counts = useMemo<Record<FlakeTier, number>>(() => {
+    if (mode === 'minimal') return compact ? { far: 8, mid: 5, near: 2 } : { far: 18, mid: 10, near: 4 }
+    return compact ? { far: 26, mid: 20, near: 10 } : FLAKE_COUNTS
+  }, [compact, mode])
+  const flakes = useMemo(
+    () => (snow && active ? makeFlakes(counts) : []),
+    [snow, active, counts],
   )
-  const flakes = useMemo(() => (snow ? makeFlakes(counts) : []), [snow, counts])
   const sparkles = useMemo(
-    () => (snow ? makeSparkles(compact ? 12 : SPARKLE_COUNT) : []),
-    [snow, compact],
+    () =>
+      snow && active
+        ? makeSparkles(
+            mode === 'minimal'
+              ? compact
+                ? 4
+                : 6
+              : compact
+                ? 12
+                : SPARKLE_COUNT,
+          )
+        : [],
+    [snow, active, mode, compact],
   )
   const stars = useMemo(
-    () => (garland ? makeStars(compact ? 24 : STAR_COUNT) : []),
-    [garland, compact],
+    () =>
+      garland && active
+        ? makeStars(
+            mode === 'minimal'
+              ? compact
+                ? 8
+                : 12
+              : compact
+                ? 24
+                : STAR_COUNT,
+          )
+        : [],
+    [garland, active, mode, compact],
   )
   const confetti = useMemo(
-    () => (garland ? makeConfetti(compact ? 16 : CONFETTI_COUNT) : []),
-    [garland, compact],
+    () =>
+      garland && active && mode !== 'minimal'
+        ? makeConfetti(compact ? 16 : CONFETTI_COUNT)
+        : [],
+    [garland, active, mode, compact],
   )
   const wirePath = useMemo(() => buildWirePath(), [])
 
   useEffect(() => {
+    if (!active) return
     if (snow) document.body.classList.add('has-season-snow')
     if (garland) {
       document.body.classList.add('has-season-garland')
@@ -237,9 +269,9 @@ export function SeasonalDecor() {
       document.body.classList.remove('has-season-garland')
       document.body.classList.remove('has-season-newyear')
     }
-  }, [snow, garland])
+  }, [snow, garland, active])
 
-  if (!snow && !garland) return null
+  if (!active || (!snow && !garland)) return null
 
   return (
     <>

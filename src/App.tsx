@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { DisciplineProvider } from './context/DisciplineContext'
+import { EffectsProvider } from './context/EffectsContext'
 import { NotificationsProvider } from './context/NotificationsContext'
 import { ToastProvider } from './context/ToastContext'
 import { StudentAuthPage } from './pages/StudentAuthPage'
@@ -58,12 +59,13 @@ function RequireRole({ role, children }: { role: 'student' | 'admin'; children: 
 
 export default function App() {
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <DisciplineProvider>
-          <NotificationsProvider>
-            <SeasonalDecor />
-            <BirthdayDecor />
+    <EffectsProvider>
+      <AuthProvider>
+        <ToastProvider>
+          <DisciplineProvider>
+            <NotificationsProvider>
+              <SeasonalDecor />
+              <BirthdayDecor />
             <Routes>
           <Route path="/" element={<StudentAuthPage />} />
           <Route
@@ -161,6 +163,7 @@ export default function App() {
           </NotificationsProvider>
         </DisciplineProvider>
       </ToastProvider>
-    </AuthProvider>
+      </AuthProvider>
+    </EffectsProvider>
   )
 }

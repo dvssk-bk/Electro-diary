@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { AppShell } from '../components/AppShell'
 import { Avatar } from '../components/Avatar'
+import { EffectsSetting } from '../components/EffectsSetting'
 import { ErrorBox } from '../components/Feedback'
 import { ProfileAchievements } from '../components/ProfileAchievements'
 import { ProfileExtrasForm } from '../components/ProfileExtrasForm'
@@ -422,6 +423,8 @@ export function StudentProfilePage() {
           ) : null}
 
           <div className="profile-section" hidden={activeSection !== 'other'}>
+            <EffectsSetting />
+
             <form className="profile-form profile-form--password" onSubmit={changePassword}>
             <div>
               <span className="eyebrow">Безопасность</span>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { useEffects } from '../context/EffectsContext'
 import { firstNameOf, isBirthdayToday } from '../lib/birthday'
 
 const CONFETTI_COLORS = [
@@ -44,40 +45,48 @@ function makePieces(): Piece[] {
  */
 export function BirthdayDecor() {
   const { profile } = useAuth()
+  const { mode } = useEffects()
+  const active = mode !== 'off'
   const today = isBirthdayToday(profile?.birthday_md)
-  const pieces = useMemo(() => (today ? makePieces() : []), [today])
+  // В минимальном режиме оставляем только полосу и тёплый фон, без конфетти.
+  const pieces = useMemo(
+    () => (today && active && mode === 'optimal' ? makePieces() : []),
+    [today, active, mode],
+  )
 
   useEffect(() => {
-    if (!today) return
+    if (!today || !active) return
     document.body.classList.add('has-birthday')
     return () => document.body.classList.remove('has-birthday')
-  }, [today])
+  }, [today, active])
 
-  if (!today || !profile) return null
+  if (!today || !profile || !active) return null
 
   const name = firstNameOf(profile.full_name)
 
   return (
     <>
-      <div className="birthday-confetti" aria-hidden="true">
-        {pieces.map((piece, index) => (
-          <span
-            key={index}
-            className={`birthday-piece${piece.round ? ' birthday-piece--round' : ''}`}
-            style={
-              {
-                left: `${piece.left}%`,
-                width: piece.size,
-                height: piece.round ? piece.size : piece.size * 1.8,
-                background: piece.color,
-                animationDuration: `${piece.duration}s`,
-                animationDelay: `${piece.delay}s`,
-                '--piece-drift': `${piece.drift}px`,
-              } as React.CSSProperties
-            }
-          />
-        ))}
-      </div>
+      {pieces.length ? (
+        <div className="birthday-confetti" aria-hidden="true">
+          {pieces.map((piece, index) => (
+            <span
+              key={index}
+              className={`birthday-piece${piece.round ? ' birthday-piece--round' : ''}`}
+              style={
+                {
+                  left: `${piece.left}%`,
+                  width: piece.size,
+                  height: piece.round ? piece.size : piece.size * 1.8,
+                  background: piece.color,
+                  animationDuration: `${piece.duration}s`,
+                  animationDelay: `${piece.delay}s`,
+                  '--piece-drift': `${piece.drift}px`,
+                } as React.CSSProperties
+              }
+            />
+          ))}
+        </div>
+      ) : null}
 
       <div className="birthday-bar" role="status">
         <span className="birthday-bar__cake" aria-hidden="true">
