@@ -14,7 +14,6 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useDisciplines } from '../context/DisciplineContext'
-import { useEffects } from '../context/EffectsContext'
 import { backend, isDemoMode } from '../lib/api'
 import { formatSize } from '../lib/format'
 import { pageBackgroundStyle, seasonalThemeOf } from '../lib/profile'
@@ -47,7 +46,6 @@ const ADMIN_LINKS = [
 export function AppShell({ role, children }: AppShellProps) {
   const { profile, logout } = useAuth()
   const { active, select } = useDisciplines()
-  const { mode: effectsMode } = useEffects()
   const navigate = useNavigate()
   const [resetting, setResetting] = useState(false)
   const links = role === 'admin' ? ADMIN_LINKS : STUDENT_LINKS
@@ -82,9 +80,7 @@ export function AppShell({ role, children }: AppShellProps) {
       className={`app-shell${seasonalTheme ? ` app-shell--seasonal app-shell--${seasonalTheme}` : ''}`}
       style={pageBackgroundStyle(backgroundForStyle)}
     >
-      {seasonalTheme && effectsMode !== 'off' ? (
-        <SeasonalScene theme={seasonalTheme} className="seasonal-scene--page" />
-      ) : null}
+      {seasonalTheme ? <SeasonalScene theme={seasonalTheme} className="seasonal-scene--page" /> : null}
       <header className="topbar">
         <div className="topbar__inner">
           <button type="button" className="brand" onClick={() => navigate(home)}>

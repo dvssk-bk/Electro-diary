@@ -198,7 +198,6 @@ function SnowflakeGlyph() {
  */
 export function SeasonalDecor() {
   const { mode } = useEffects()
-  const active = mode !== 'off'
   const { snow, garland } = useMemo(() => resolveSeason(), [])
   const [compact, setCompact] = useState(false)
 
@@ -214,13 +213,10 @@ export function SeasonalDecor() {
     if (mode === 'minimal') return compact ? { far: 8, mid: 5, near: 2 } : { far: 18, mid: 10, near: 4 }
     return compact ? { far: 26, mid: 20, near: 10 } : FLAKE_COUNTS
   }, [compact, mode])
-  const flakes = useMemo(
-    () => (snow && active ? makeFlakes(counts) : []),
-    [snow, active, counts],
-  )
+  const flakes = useMemo(() => (snow ? makeFlakes(counts) : []), [snow, counts])
   const sparkles = useMemo(
     () =>
-      snow && active
+      snow
         ? makeSparkles(
             mode === 'minimal'
               ? compact
@@ -231,11 +227,11 @@ export function SeasonalDecor() {
                 : SPARKLE_COUNT,
           )
         : [],
-    [snow, active, mode, compact],
+    [snow, mode, compact],
   )
   const stars = useMemo(
     () =>
-      garland && active
+      garland
         ? makeStars(
             mode === 'minimal'
               ? compact
@@ -246,19 +242,15 @@ export function SeasonalDecor() {
                 : STAR_COUNT,
           )
         : [],
-    [garland, active, mode, compact],
+    [garland, mode, compact],
   )
   const confetti = useMemo(
-    () =>
-      garland && active && mode !== 'minimal'
-        ? makeConfetti(compact ? 16 : CONFETTI_COUNT)
-        : [],
-    [garland, active, mode, compact],
+    () => (garland && mode !== 'minimal' ? makeConfetti(compact ? 16 : CONFETTI_COUNT) : []),
+    [garland, mode, compact],
   )
   const wirePath = useMemo(() => buildWirePath(), [])
 
   useEffect(() => {
-    if (!active) return
     if (snow) document.body.classList.add('has-season-snow')
     if (garland) {
       document.body.classList.add('has-season-garland')
@@ -269,9 +261,9 @@ export function SeasonalDecor() {
       document.body.classList.remove('has-season-garland')
       document.body.classList.remove('has-season-newyear')
     }
-  }, [snow, garland, active])
+  }, [snow, garland])
 
-  if (!active || (!snow && !garland)) return null
+  if (!snow && !garland) return null
 
   return (
     <>

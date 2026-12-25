@@ -11,12 +11,9 @@ import {
 /**
  * Режим эффектов страницы:
  * - optimal — все украшения и анимации как обычно;
- * - minimal — украшения без анимаций и без тяжёлых слоёв;
- * - off — никаких украшений, анимаций и переходов.
+ * - minimal — меньше частиц, без анимаций, переходов и тяжёлых слоёв.
  */
-export type EffectsMode = 'optimal' | 'minimal' | 'off'
-
-export const EFFECTS_MODES: EffectsMode[] = ['optimal', 'minimal', 'off']
+export type EffectsMode = 'optimal' | 'minimal'
 
 const STORAGE_KEY = 'diary_effects_mode'
 
@@ -28,7 +25,10 @@ interface EffectsContextValue {
 const EffectsContext = createContext<EffectsContextValue | null>(null)
 
 export function normalizeEffectsMode(value: string | null | undefined): EffectsMode {
-  return value === 'minimal' || value === 'off' ? value : 'optimal'
+  if (value === 'minimal') return 'minimal'
+  // Старый режим «ВЫКЛ» переносим в «Минимально».
+  if (value === 'off') return 'minimal'
+  return 'optimal'
 }
 
 function readStoredMode(): EffectsMode {

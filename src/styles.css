@@ -10228,7 +10228,7 @@ body .app-shell--winter .santa-promo-btn svg {
 
 .effects-options {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -10277,22 +10277,13 @@ body .app-shell--winter .santa-promo-btn svg {
   }
 }
 
-/* Глобальные режимы «Минимально» и «ВЫКЛ»: отключаем все анимации и
-   переходы, кроме функционального индикатора загрузки. */
+/* Режим «Минимально»: отключаем все анимации и переходы. */
 html[data-effects='minimal'] *,
 html[data-effects='minimal'] *::before,
-html[data-effects='minimal'] *::after,
-html[data-effects='off'] *,
-html[data-effects='off'] *::before,
-html[data-effects='off'] *::after {
+html[data-effects='minimal'] *::after {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;
-}
-
-html[data-effects='minimal'] .spin,
-html[data-effects='off'] .spin {
-  animation: spin 0.9s linear infinite !important;
 }
 
 /* Минимально: украшения остаются статичными, тяжёлые слои скрыты. */
@@ -10302,6 +10293,8 @@ html[data-effects='minimal'] .seasonal-snow__glitter,
 html[data-effects='minimal'] .seasonal-garland__glow,
 html[data-effects='minimal'] .seasonal-confetto,
 html[data-effects='minimal'] .birthday-confetti,
+html[data-effects='minimal'] .seasonal-scene__sparkle,
+html[data-effects='minimal'] .seasonal-scene__bulb,
 html[data-effects='minimal'] body.has-season-newyear .topbar::after {
   display: none !important;
 }
@@ -10324,14 +10317,4 @@ html[data-effects='minimal'] .seasonal-flake:nth-child(4n) {
 
 html[data-effects='minimal'] .seasonal-sparkle {
   opacity: 0.45;
-}
-
-/* ВЫКЛ: убираем все декоративные слои. */
-html[data-effects='off'] .seasonal-snow,
-html[data-effects='off'] .seasonal-newyear,
-html[data-effects='off'] .seasonal-garland,
-html[data-effects='off'] .birthday-confetti,
-html[data-effects='off'] .seasonal-scene,
-html[data-effects='off'] body.has-season-newyear .topbar::after {
-  display: none !important;
 }

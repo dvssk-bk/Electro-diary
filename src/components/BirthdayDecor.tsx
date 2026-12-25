@@ -46,21 +46,20 @@ function makePieces(): Piece[] {
 export function BirthdayDecor() {
   const { profile } = useAuth()
   const { mode } = useEffects()
-  const active = mode !== 'off'
   const today = isBirthdayToday(profile?.birthday_md)
   // В минимальном режиме оставляем только полосу и тёплый фон, без конфетти.
   const pieces = useMemo(
-    () => (today && active && mode === 'optimal' ? makePieces() : []),
-    [today, active, mode],
+    () => (today && mode === 'optimal' ? makePieces() : []),
+    [today, mode],
   )
 
   useEffect(() => {
-    if (!today || !active) return
+    if (!today) return
     document.body.classList.add('has-birthday')
     return () => document.body.classList.remove('has-birthday')
-  }, [today, active])
+  }, [today])
 
-  if (!today || !profile || !active) return null
+  if (!today || !profile) return null
 
   const name = firstNameOf(profile.full_name)
 
